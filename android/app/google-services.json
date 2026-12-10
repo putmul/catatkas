@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1085359777518",
+    "project_id": "catat-kas-e1427",
+    "storage_bucket": "catat-kas-e1427.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1085359777518:android:859e6a3490900fa4e1f5ff",
+        "android_client_info": {
+          "package_name": "com.example.catat_kas"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBbaQn8kgBQMLmQyVF4M8Fxr3hlzWV9j0w"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
