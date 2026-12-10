@@ -54,6 +54,11 @@ Seluruh anggota **wajib** menggunakan konstanta desain berikut (diletakkan di `l
 2. Halaman dengan form (`Login`, `Register`, `TransactionForm`) wajib menggunakan `SingleChildScrollView`.
 3. Teks nominal atau judul di dalam `Row` wajib dibungkus `Expanded` atau `Flexible` dengan `maxLines: 1, overflow: TextOverflow.ellipsis`.
 
+### D. Preferensi Tema & Mata Uang
+1. Tema terang wajib mempertahankan palet warna `AppColors` pada Bagian 2A. Tema gelap boleh memakai palet tambahan, tetapi tidak mengubah konstanta tema terang.
+2. `SharedPreferences` menyimpan mode tema dan kode mata uang default secara permanen.
+3. Mata uang default aplikasi adalah **`IDR`**. Nilai disimpan sebagai kode ISO 4217 (contoh `IDR`, `USD`, `EUR`).
+
 ---
 
 ## 3. Kontrak Database & Sinkronisasi (Firestore & SQLite)
@@ -78,6 +83,7 @@ Untuk memastikan fitur CRUD berjalan konsisten baik secara *online* (Cloud Fires
 * **Saat Aplikasi Dibuka (`fetchData`):** Muat data dari **SQLite** terlebih dahulu agar UI tampil instan tanpa *loading* lama, lalu tarik data terbaru dari **Firestore** di latar belakang, perbarui SQLite, dan panggil `notifyListeners()`.
 * **Saat Tambah / Ubah / Hapus (`add`, `update`, `delete`):** Jalankan penyimpanan ke **SQLite** dan **Firestore** secara bersamaan menggunakan `id` yang sama.
 * **Saat Logout:** Bersihkan tabel `transactions` dan `budgets` di SQLite agar data akun sebelumnya tidak bercampur jika user berganti akun di perangkat yang sama.
+* **Urutan Logout:** Panggil `LocalDbService.clearAllData()` untuk menghapus kedua tabel sebelum mengakhiri sesi Firebase. Jika pembersihan cache gagal, jangan lanjutkan logout; tampilkan pesan kegagalan agar akun berikutnya tidak membaca cache lama.
 
 ---
 
@@ -134,6 +140,11 @@ Semua perpindahan halaman **wajib** menggunakan **Named Routes** yang didaftarka
 | `/budget` | `BudgetPage` | `Map<String, int>?` (`{'month': 12, 'year': 2026}`) | `null` | Mengatur batas anggaran bulan aktif |
 | `/currency` | `CurrencyPage` | `null` | `null` | Integrasi REST API Kurs Mata Uang |
 | `/settings` | `SettingsPage` | `null` | `null` | Profil Firestore, Dark Mode (`SharedPreferences`), Logout |
+
+### Aturan Startup & Sesi
+* Setelah Firebase diinisialisasi, gunakan status sesi Firebase saat ini untuk menentukan halaman awal: `/login` bila belum ada pengguna, atau `/home` bila sesi masih aktif.
+* Registrasi menyimpan profil di `users/{uid}` dengan field `uid`, `name`, `email`, dan `created_at` (string ISO-8601). Halaman Register mengembalikan `true` saat berhasil; pengguna kembali ke Login untuk masuk.
+* Semua route pada tabel di atas harus tetap terdaftar. Route halaman yang belum siap dapat dihubungkan saat integrasi fitur, tanpa mengubah nama route atau kontrak argumennya.
 
 ### Contoh Implementasi Kontrak Pemanggilan (Home -> Form)
 ```dart
