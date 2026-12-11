@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/budget_model.dart';
@@ -11,10 +13,10 @@ class FinanceProvider extends ChangeNotifier {
     LocalDbService? localDb,
     FirestoreService? firestore,
     DateTime? initialMonth,
-  })  : _localDb = localDb ?? LocalDbService.instance,
-        _firestore = firestore ?? FirestoreService(uid: uid),
-        selectedMonth = initialMonth ??
-            DateTime(DateTime.now().year, DateTime.now().month);
+  }) : _localDb = localDb ?? LocalDbService.instance,
+       _firestore = firestore ?? FirestoreService(uid: uid),
+       selectedMonth =
+           initialMonth ?? DateTime(DateTime.now().year, DateTime.now().month);
 
   final String uid;
   final LocalDbService _localDb;
@@ -38,9 +40,10 @@ class FinanceProvider extends ChangeNotifier {
       .fold(0.0, (total, tx) => total + tx.amount);
 
   double spentForCategory(String category) => transactions
-      .where((tx) =>
-          tx.type == TransactionModel.typeExpense &&
-          tx.category == category)
+      .where(
+        (tx) =>
+            tx.type == TransactionModel.typeExpense && tx.category == category,
+      )
       .fold(0.0, (total, tx) => total + tx.amount);
 
   BudgetModel? budgetForCategory(String category) {
@@ -68,6 +71,7 @@ class FinanceProvider extends ChangeNotifier {
 
   Future<void> refreshFromRemote() async {
     try {
+      await _syncPendingChanges();
       final remoteTransactions = await _firestore.fetchTransactions();
       for (final transaction in remoteTransactions) {
         await _localDb.upsertTransaction(transaction);
@@ -131,6 +135,11 @@ class FinanceProvider extends ChangeNotifier {
       await _firestore.deleteTransaction(id);
       errorMessage = null;
     } catch (_) {
+      await _localDb.enqueueChange(
+        entity: 'transaction',
+        id: id,
+        operation: 'delete',
+      );
       errorMessage = 'Terhapus lokal, gagal sinkron ke cloud.';
     }
     await _reload();
@@ -161,6 +170,12 @@ class FinanceProvider extends ChangeNotifier {
       await _firestore.upsertBudget(budget);
       errorMessage = null;
     } catch (_) {
+      await _localDb.enqueueChange(
+        entity: 'budget',
+        id: budget.id,
+        operation: 'upsert',
+        payload: jsonEncode(budget.toMap()),
+      );
       errorMessage = 'Anggaran tersimpan lokal, gagal sinkron ke cloud.';
     }
     await _reload();
@@ -179,6 +194,11 @@ class FinanceProvider extends ChangeNotifier {
       await _firestore.deleteBudget(id);
       errorMessage = null;
     } catch (_) {
+      await _localDb.enqueueChange(
+        entity: 'budget',
+        id: id,
+        operation: 'delete',
+      );
       errorMessage = 'Anggaran terhapus lokal, gagal sinkron ke cloud.';
     }
     await _reload();
@@ -208,6 +228,12 @@ class FinanceProvider extends ChangeNotifier {
       await _firestore.upsertTransaction(transaction);
       errorMessage = null;
     } catch (_) {
+      await _localDb.enqueueChange(
+        entity: 'transaction',
+        id: transaction.id,
+        operation: 'upsert',
+        payload: jsonEncode(transaction.toMap()),
+      );
       errorMessage = 'Data tersimpan lokal, gagal sinkron ke cloud.';
     }
     await _reload();
@@ -232,5 +258,34 @@ class FinanceProvider extends ChangeNotifier {
       month: selectedMonth.month,
       year: selectedMonth.year,
     );
+  }
+
+  Future<void> _syncPendingChanges() async {
+    final pending = await _localDb.getPendingChanges();
+    for (final change in pending) {
+      final entity = change['entity'] as String;
+      final operation = change['operation'] as String;
+      final id = change['id'] as String;
+      if (entity == 'transaction') {
+        if (operation == 'delete') {
+          await _firestore.deleteTransaction(
+            id.substring('transaction:'.length),
+          );
+        } else {
+          final payload =
+              jsonDecode(change['payload'] as String) as Map<String, dynamic>;
+          await _firestore.upsertTransaction(TransactionModel.fromMap(payload));
+        }
+      } else if (entity == 'budget') {
+        if (operation == 'delete') {
+          await _firestore.deleteBudget(id.substring('budget:'.length));
+        } else {
+          final payload =
+              jsonDecode(change['payload'] as String) as Map<String, dynamic>;
+          await _firestore.upsertBudget(BudgetModel.fromMap(payload));
+        }
+      }
+      await _localDb.removePendingChange(id);
+    }
   }
 }

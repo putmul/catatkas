@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
 import 'config/app_routes.dart';
 import 'config/app_theme.dart';
 import 'providers/auth_provider.dart';
+import 'providers/finance_provider.dart';
 import 'providers/theme_provider.dart';
+import 'screens/budget_page.dart';
+import 'screens/currency_page.dart';
+import 'screens/home_page.dart';
 import 'screens/login_page.dart';
 import 'screens/register_page.dart';
 import 'screens/settings_page.dart';
+import 'screens/transaction_form_page.dart';
 import 'services/auth_service.dart';
 import 'services/prefs_service.dart';
 
@@ -41,58 +45,63 @@ class MyApp extends StatelessWidget {
           },
         ),
       ],
-      child: Consumer<ThemeProvider>(
-        builder: (context, theme, _) => MaterialApp(
-          title: 'Catatkas',
-          theme: AppTheme.light,
-          darkTheme: AppTheme.dark,
-          themeMode: theme.themeMode,
-          initialRoute: firebase_auth.FirebaseAuth.instance.currentUser == null
-              ? AppRoutes.login
-              : AppRoutes.home,
-          onGenerateRoute: (settings) {
-            switch (settings.name) {
-              case AppRoutes.login:
-                return MaterialPageRoute<void>(
-                  builder: (_) => const LoginPage(),
-                  settings: settings,
-                );
-              case AppRoutes.register:
-                return MaterialPageRoute<bool>(
-                  builder: (_) => const RegisterPage(),
-                  settings: settings,
-                );
-              case AppRoutes.settings:
-                return MaterialPageRoute<void>(
-                  builder: (_) => const SettingsPage(),
-                  settings: settings,
-                );
-              case AppRoutes.home:
-              case AppRoutes.transactionForm:
-              case AppRoutes.budget:
-              case AppRoutes.currency:
-                return MaterialPageRoute<void>(
-                  builder: (_) => _PendingRoutePage(routeName: settings.name!),
-                  settings: settings,
-                );
-              default:
-                return null;
-            }
-          },
-        ),
+      child: Consumer<AuthProvider>(
+        builder: (context, auth, _) {
+          final uid = auth.user?.uid;
+          if (uid == null) {
+            return _AppNavigator(isAuthenticated: false);
+          }
+          return ChangeNotifierProvider(
+            key: ValueKey(uid),
+            create: (_) => FinanceProvider(uid: uid),
+            child: const _AuthenticatedApp(),
+          );
+        },
       ),
     );
   }
 }
 
-class _PendingRoutePage extends StatelessWidget {
-  const _PendingRoutePage({required this.routeName});
-  final String routeName;
+class _AuthenticatedApp extends StatelessWidget {
+  const _AuthenticatedApp();
+  @override
+  Widget build(BuildContext context) {
+    return const _AppNavigator(isAuthenticated: true);
+  }
+}
+
+class _AppNavigator extends StatelessWidget {
+  const _AppNavigator({required this.isAuthenticated});
+
+  final bool isAuthenticated;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(child: Text('Halaman $routeName belum diintegrasikan.')),
+    return Consumer<ThemeProvider>(
+      builder: (context, theme, _) => MaterialApp(
+        title: 'Catatkas',
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        themeMode: theme.themeMode,
+        initialRoute: isAuthenticated ? AppRoutes.home : AppRoutes.login,
+        onGenerateRoute: (settings) {
+          final page = switch (settings.name) {
+            AppRoutes.login => const LoginPage(),
+            AppRoutes.register => const RegisterPage(),
+            AppRoutes.home => const HomePage(),
+            AppRoutes.transactionForm => const TransactionFormPage(),
+            AppRoutes.budget => const BudgetPage(),
+            AppRoutes.currency => const CurrencyPage(),
+            AppRoutes.settings => const SettingsPage(),
+            _ => null,
+          };
+          if (page == null) return null;
+          return MaterialPageRoute<void>(
+            builder: (_) => page,
+            settings: settings,
+          );
+        },
+      ),
     );
   }
 }

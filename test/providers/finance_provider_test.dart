@@ -61,8 +61,7 @@ void main() {
     );
   }
 
-  test('loadData menghitung total dan pemakaian anggaran dari cache',
-      () async {
+  test('loadData menghitung total dan pemakaian anggaran dari cache', () async {
     seedLocal();
 
     await provider.loadData();
@@ -103,27 +102,29 @@ void main() {
     expect(local.transactionStore.containsKey('remote-1'), isTrue);
   });
 
-  test('addTransaction menyimpan ke SQLite dan Firestore dengan id sama',
-      () async {
-    await provider.loadData();
+  test(
+    'addTransaction menyimpan ke SQLite dan Firestore dengan id sama',
+    () async {
+      await provider.loadData();
 
-    final message = await provider.addTransaction(
-      title: 'Makan Siang',
-      amount: 25000,
-      type: TransactionModel.typeExpense,
-      category: 'Makan',
-      date: DateTime(2026, 12, 10),
-      note: 'warteg',
-    );
+      final message = await provider.addTransaction(
+        title: 'Makan Siang',
+        amount: 25000,
+        type: TransactionModel.typeExpense,
+        category: 'Makan',
+        date: DateTime(2026, 12, 10),
+        note: 'warteg',
+      );
 
-    expect(message, 'Transaksi disimpan');
-    expect(local.transactionStore, hasLength(1));
-    expect(remote.transactionStore, hasLength(1));
-    expect(
-      local.transactionStore.keys.first,
-      remote.transactionStore.keys.first,
-    );
-  });
+      expect(message, 'Transaksi disimpan');
+      expect(local.transactionStore, hasLength(1));
+      expect(remote.transactionStore, hasLength(1));
+      expect(
+        local.transactionStore.keys.first,
+        remote.transactionStore.keys.first,
+      );
+    },
+  );
 
   test('addTransaction tetap sukses lokal saat cloud gagal', () async {
     await provider.loadData();
@@ -140,7 +141,31 @@ void main() {
     expect(message, 'Transaksi disimpan');
     expect(local.transactionStore, hasLength(1));
     expect(provider.errorMessage, isNotNull);
+    expect(local.pendingChanges, hasLength(1));
   });
+
+  test(
+    'refreshFromRemote mengirim ulang perubahan lokal yang tertunda',
+    () async {
+      await provider.loadData();
+      remote.failWrites = true;
+      await provider.addTransaction(
+        title: 'Makan Siang',
+        amount: 25000,
+        type: TransactionModel.typeExpense,
+        category: 'Makan',
+        date: DateTime(2026, 12, 10),
+      );
+      final id = local.transactionStore.keys.single;
+      expect(remote.transactionStore, isEmpty);
+
+      remote.failWrites = false;
+      await provider.refreshFromRemote();
+
+      expect(remote.transactionStore[id]?.amount, 25000);
+      expect(local.pendingChanges, isEmpty);
+    },
+  );
 
   test('updateTransaction menimpa data lama', () async {
     await provider.loadData();

@@ -8,6 +8,7 @@ import 'package:sqflite/sqflite.dart';
 class FakeLocalDbService implements LocalDbService {
   final Map<String, TransactionModel> transactionStore = {};
   final Map<String, BudgetModel> budgetStore = {};
+  final Map<String, Map<String, Object?>> pendingChanges = {};
 
   @override
   String? get dbPath => null;
@@ -33,10 +34,11 @@ class FakeLocalDbService implements LocalDbService {
     required int month,
     required int year,
   }) async {
-    final result = transactionStore.values
-        .where((tx) => tx.date.month == month && tx.date.year == year)
-        .toList()
-      ..sort((a, b) => b.date.compareTo(a.date));
+    final result =
+        transactionStore.values
+            .where((tx) => tx.date.month == month && tx.date.year == year)
+            .toList()
+          ..sort((a, b) => b.date.compareTo(a.date));
     return result;
   }
 
@@ -64,6 +66,31 @@ class FakeLocalDbService implements LocalDbService {
   Future<void> clearAllData() async {
     transactionStore.clear();
     budgetStore.clear();
+    pendingChanges.clear();
+  }
+
+  @override
+  Future<void> enqueueChange({
+    required String entity,
+    required String id,
+    required String operation,
+    String? payload,
+  }) async {
+    pendingChanges['$entity:$id'] = {
+      'id': '$entity:$id',
+      'entity': entity,
+      'operation': operation,
+      'payload': payload,
+    };
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> getPendingChanges() async =>
+      pendingChanges.values.toList();
+
+  @override
+  Future<void> removePendingChange(String id) async {
+    pendingChanges.remove(id);
   }
 }
 

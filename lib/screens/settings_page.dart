@@ -4,19 +4,15 @@ import 'package:provider/provider.dart';
 import '../config/app_routes.dart';
 import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
+import '../services/local_db_service.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
   Future<void> _showLogoutIntegrationNotice(BuildContext context) async {
-    // Wire this callback to LocalDbService.clearAllData() from Helga before release.
     final auth = context.read<AuthProvider>();
     final success = await auth.logout(
-      clearLocalCache: () async {
-        throw StateError(
-          'Integrasi LocalDbService.clearAllData() dari Helga belum tersedia.',
-        );
-      },
+      clearLocalCache: LocalDbService.instance.clearAllData,
     );
     if (!context.mounted) return;
     if (success) {
