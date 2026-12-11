@@ -1,11 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../config/app_theme.dart';
 import '../models/transaction_model.dart';
 import '../providers/finance_provider.dart';
 import '../providers/theme_provider.dart';
 import '../utils/currency_formatter.dart';
+import '../widgets/transaction_tile.dart';
 
 class TransactionFormPage extends StatefulWidget {
   const TransactionFormPage({super.key});
@@ -16,6 +20,8 @@ class TransactionFormPage extends StatefulWidget {
 
 class _TransactionFormPageState extends State<TransactionFormPage> {
   final _formKey = GlobalKey<FormState>();
+  final _categoryFieldKey = GlobalKey<FormFieldState<String>>();
+  final _categoryAnchorKey = GlobalKey();
   final _titleController = TextEditingController();
   final _amountController = TextEditingController();
   final _noteController = TextEditingController();
@@ -132,6 +138,115 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     );
   }
 
+  Widget _categoryOption(BuildContext context, String category) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Row(
+      children: [
+        Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            color: AppColors.primary.withValues(alpha: isDark ? 0.22 : 0.10),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(
+            TransactionTile.categoryIcon(category),
+            size: 18,
+            color: AppColors.primary,
+          ),
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Text(
+            category,
+            style: AppType.body.copyWith(
+              color: AppColors.textPrimaryOf(context),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _showCategoryMenu(FormFieldState<String> field) async {
+    final anchorBox =
+        _categoryAnchorKey.currentContext?.findRenderObject() as RenderBox?;
+    final overlayBox =
+        Overlay.of(context).context.findRenderObject() as RenderBox?;
+    if (anchorBox == null || overlayBox == null) {
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+
+    final anchorOffset = anchorBox.localToGlobal(
+      Offset.zero,
+      ancestor: overlayBox,
+    );
+    final anchorSize = anchorBox.size;
+    const gap = 4.0;
+    const screenPadding = 8.0;
+    final contentHeight = TransactionModel.categories.length * 52.0 + 12.0;
+    final spaceBelow =
+        overlayBox.size.height -
+        (anchorOffset.dy + anchorSize.height) -
+        gap -
+        screenPadding;
+    final spaceAbove = anchorOffset.dy - gap - screenPadding;
+    final showBelow =
+        spaceBelow >= math.min(contentHeight, 220.0) ||
+        spaceBelow >= spaceAbove;
+    final availableHeight = math.max(
+      96.0,
+      math.min(contentHeight, showBelow ? spaceBelow : spaceAbove),
+    );
+    final position = showBelow
+        ? RelativeRect.fromLTRB(
+            anchorOffset.dx,
+            anchorOffset.dy + anchorSize.height + gap,
+            overlayBox.size.width - anchorOffset.dx - anchorSize.width,
+            overlayBox.size.height -
+                (anchorOffset.dy + anchorSize.height + gap),
+          )
+        : RelativeRect.fromLTRB(
+            anchorOffset.dx,
+            math.max(screenPadding, anchorOffset.dy - gap - availableHeight),
+            overlayBox.size.width - anchorOffset.dx - anchorSize.width,
+            overlayBox.size.height - (anchorOffset.dy - gap),
+          );
+
+    final selected = await showMenu<String>(
+      context: context,
+      position: position,
+      constraints: BoxConstraints(
+        minWidth: anchorSize.width,
+        maxWidth: anchorSize.width,
+        maxHeight: availableHeight,
+      ),
+      menuPadding: const EdgeInsets.symmetric(vertical: 6),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.input),
+      ),
+      color: Theme.of(context).colorScheme.surface,
+      elevation: 6,
+      items: [
+        for (final category in TransactionModel.categories)
+          PopupMenuItem<String>(
+            value: category,
+            height: 52,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: _categoryOption(context, category),
+          ),
+      ],
+    );
+
+    if (!mounted || selected == null) {
+      return;
+    }
+    setState(() => _category = selected);
+    field.didChange(selected);
+  }
+
   @override
   Widget build(BuildContext context) {
     final preferences = context.watch<ThemeProvider?>();
@@ -171,7 +286,6 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                   decoration: const InputDecoration(
                     labelText: 'Judul',
                     hintText: 'Contoh: Makan siang warteg',
-                    border: OutlineInputBorder(),
                   ),
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
@@ -194,7 +308,6 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                   decoration: InputDecoration(
                     labelText: 'Nominal',
                     prefixText: CurrencyFormatter.currencySymbol(currencyCode),
-                    border: OutlineInputBorder(),
                   ),
                   validator: (value) {
                     if (value == null || value.isEmpty) {
@@ -230,43 +343,67 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                         _category = TransactionModel.categories.first;
                       }
                     });
+                    _categoryFieldKey.currentState?.didChange(_category);
                   },
                 ),
                 const SizedBox(height: 16),
                 if (_type == TransactionModel.typeExpense) ...[
-                  DropdownButtonFormField<String>(
-                    key: const ValueKey('transaction-category'),
+                  FormField<String>(
+                    key: _categoryFieldKey,
                     initialValue: _category,
-                    decoration: const InputDecoration(
-                      labelText: 'Kategori',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: TransactionModel.categories
-                        .map(
-                          (category) => DropdownMenuItem(
-                            value: category,
-                            child: Text(category),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (value) => setState(() => _category = value),
                     validator: (value) {
-                      if (value == null) {
+                      if (value == null || value.isEmpty) {
                         return 'Kategori wajib dipilih';
                       }
                       return null;
                     },
+                    builder: (field) {
+                      final isEmpty = _category == null || _category!.isEmpty;
+                      return KeyedSubtree(
+                        key: _categoryAnchorKey,
+                        child: InkWell(
+                          key: const ValueKey('transaction-category'),
+                          onTap: () => _showCategoryMenu(field),
+                          borderRadius: BorderRadius.circular(AppRadius.input),
+                          child: InputDecorator(
+                            isEmpty: isEmpty,
+                            decoration: InputDecoration(
+                              labelText: 'Kategori',
+                              hintText: 'Pilih kategori',
+                              errorText: field.errorText,
+                              suffixIcon: Icon(
+                                Icons.expand_more_rounded,
+                                color: AppColors.textSecondaryOf(context),
+                              ),
+                            ),
+                            child: Text(
+                              _category ?? '',
+                              style: AppType.body.copyWith(
+                                color: AppColors.textPrimaryOf(context),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 16),
                 ],
-                OutlinedButton.icon(
-                  onPressed: _pickDate,
-                  icon: const Icon(Icons.calendar_today_outlined),
-                  label: Text(_dateLabel),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    foregroundColor: Theme.of(context).colorScheme.primary,
-                    alignment: Alignment.centerLeft,
+                InkWell(
+                  key: const ValueKey('transaction-date'),
+                  onTap: _pickDate,
+                  borderRadius: BorderRadius.circular(AppRadius.input),
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                      labelText: 'Tanggal',
+                      suffixIcon: Icon(Icons.calendar_today_outlined),
+                    ),
+                    child: Text(
+                      _dateLabel,
+                      style: AppType.body.copyWith(
+                        color: AppColors.textPrimaryOf(context),
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -277,16 +414,12 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                   textCapitalization: TextCapitalization.sentences,
                   decoration: const InputDecoration(
                     labelText: 'Catatan (opsional)',
-                    border: OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 24),
                 FilledButton(
                   key: const ValueKey('transaction-save'),
                   onPressed: _isSaving ? null : _save,
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                  ),
                   child: Text(_isSaving ? 'Menyimpan...' : 'Simpan'),
                 ),
               ],

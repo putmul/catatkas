@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../config/app_theme.dart';
 import '../models/transaction_model.dart';
 import '../providers/finance_provider.dart';
 import '../providers/theme_provider.dart';
 import '../utils/currency_formatter.dart';
 import '../widgets/budget_progress_card.dart';
+import '../widgets/month_selector_card.dart';
 import '../widgets/skeleton_loader.dart';
 
 class BudgetPage extends StatefulWidget {
@@ -17,21 +19,6 @@ class BudgetPage extends StatefulWidget {
 }
 
 class _BudgetPageState extends State<BudgetPage> {
-  static const _monthNames = [
-    'Januari',
-    'Februari',
-    'Maret',
-    'April',
-    'Mei',
-    'Juni',
-    'Juli',
-    'Agustus',
-    'September',
-    'Oktober',
-    'November',
-    'Desember',
-  ];
-
   bool _argumentsApplied = false;
 
   @override
@@ -63,7 +50,17 @@ class _BudgetPageState extends State<BudgetPage> {
   void _changeMonth(FinanceProvider provider, int delta) {
     final current = provider.selectedMonth;
     final next = DateTime(current.year, current.month + delta);
+    final now = DateTime.now();
+    final latestMonth = DateTime(now.year, now.month);
+    if (next.isAfter(latestMonth)) {
+      return;
+    }
     provider.setMonth(next.month, next.year);
+  }
+
+  bool _canGoToNextMonth(FinanceProvider provider) {
+    final now = DateTime.now();
+    return provider.selectedMonth.isBefore(DateTime(now.year, now.month));
   }
 
   Future<void> _editBudget(FinanceProvider provider, String category) async {
@@ -186,7 +183,11 @@ class _BudgetPageState extends State<BudgetPage> {
     final preferences = context.watch<ThemeProvider?>();
     final currencyCode = preferences?.displayCurrencyCode ?? 'IDR';
     final exchangeRate = preferences?.displayExchangeRate ?? 1;
-    final month = provider.selectedMonth;
+
+    final periodLabel = CurrencyFormatter.formatMonthYear(
+      provider.selectedMonthNumber,
+      provider.selectedYear,
+    );
 
     return Scaffold(
       appBar: AppBar(title: const Text('Anggaran')),
@@ -194,30 +195,18 @@ class _BudgetPageState extends State<BudgetPage> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: Row(
-                children: [
-                  IconButton(
-                    onPressed: () => _changeMonth(provider, -1),
-                    tooltip: 'Bulan sebelumnya',
-                    icon: const Icon(Icons.chevron_left),
-                  ),
-                  Expanded(
-                    child: Text(
-                      '${_monthNames[month.month - 1]} ${month.year}',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => _changeMonth(provider, 1),
-                    tooltip: 'Bulan berikutnya',
-                    icon: const Icon(Icons.chevron_right),
-                  ),
-                ],
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.lg,
+                0,
+              ),
+              child: MonthSelectorCard(
+                periodLabel: periodLabel,
+                onPrevious: () => _changeMonth(provider, -1),
+                onNext: _canGoToNextMonth(provider)
+                    ? () => _changeMonth(provider, 1)
+                    : null,
               ),
             ),
             Expanded(

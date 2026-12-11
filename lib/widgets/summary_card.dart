@@ -30,28 +30,24 @@ class SummaryCard extends StatelessWidget {
     final isCompact = screenWidth < 360;
     final cardPadding = isCompact ? 14.0 : 16.0;
 
-    final gradientColors = isDark
-        ? const [Color(0xFF16324F), Color(0xFF0F243A)]
-        : const [AppColors.primary, Color(0xFF1565C0)];
-
     return Material(
       color: Colors.transparent,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadius.card),
       elevation: isDark ? 2 : 3,
       shadowColor: AppColors.primary.withValues(alpha: 0.25),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.card),
           child: Ink(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: gradientColors,
+                colors: AppGradients.primary(context),
               ),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.card),
             ),
             child: Stack(
               children: [
@@ -90,12 +86,10 @@ class SummaryCard extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          const Expanded(
+                          Expanded(
                             child: Text(
                               'Saldo Utama',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
+                              style: AppType.bodySmall.copyWith(
                                 color: Colors.white70,
                               ),
                               maxLines: 1,
@@ -119,9 +113,7 @@ class SummaryCard extends StatelessWidget {
                                 child: Text(
                                   periodLabel!.trim(),
                                   textAlign: TextAlign.right,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
+                                  style: AppType.label.copyWith(
                                     color: Colors.white,
                                   ),
                                   maxLines: 1,
@@ -138,12 +130,7 @@ class SummaryCard extends StatelessWidget {
                           balance * exchangeRate,
                           currencyCode: currencyCode,
                         ),
-                        style: const TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                          letterSpacing: 0.2,
-                        ),
+                        style: AppType.balance.copyWith(color: Colors.white),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -234,10 +221,9 @@ class _MetricTile extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w400,
+                  style: AppType.label.copyWith(
                     color: Colors.white70,
+                    fontWeight: FontWeight.w400,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -245,9 +231,8 @@ class _MetricTile extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   amountText,
-                  style: TextStyle(
+                  style: AppType.itemTitle.copyWith(
                     fontSize: isCompact ? 13 : 14,
-                    fontWeight: FontWeight.w600,
                     color: Colors.white,
                   ),
                   maxLines: 1,

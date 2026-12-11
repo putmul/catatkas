@@ -37,7 +37,11 @@ class BudgetProgressCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final colorScheme = theme.colorScheme;
+    final titleColor = AppColors.textPrimaryOf(context);
+    final subtitleColor = AppColors.textSecondaryOf(context);
     final hasBudget = limitAmount > 0;
 
     return Card(
@@ -55,23 +59,22 @@ class BudgetProgressCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       category,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: colorScheme.onSurface,
-                      ),
+                      style: AppType.itemTitle.copyWith(color: titleColor),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   if (onDelete != null)
-                    IconButton(
+                    IconButton.filledTonal(
                       onPressed: onDelete,
                       tooltip: 'Hapus anggaran',
-                      icon: const Icon(
-                        Icons.delete_outline,
-                        color: AppColors.expense,
+                      style: IconButton.styleFrom(
+                        foregroundColor: AppColors.expense,
+                        backgroundColor: AppColors.expense.withValues(
+                          alpha: isDark ? 0.18 : 0.08,
+                        ),
                       ),
+                      icon: const Icon(Icons.delete_outline, size: 20),
                     ),
                 ],
               ),
@@ -80,10 +83,7 @@ class BudgetProgressCard extends StatelessWidget {
                 hasBudget
                     ? '${CurrencyFormatter.formatCurrency(spent * exchangeRate, currencyCode: currencyCode)} / ${CurrencyFormatter.formatCurrency(limitAmount * exchangeRate, currencyCode: currencyCode)}'
                     : 'Belum diatur',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: colorScheme.onSurfaceVariant,
-                ),
+                style: AppType.label.copyWith(color: subtitleColor),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -93,7 +93,7 @@ class BudgetProgressCard extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: limitAmount <= 0 ? 0 : _ratio.clamp(0, 1),
                   minHeight: 8,
-                  backgroundColor: Colors.grey.shade200,
+                  backgroundColor: colorScheme.surfaceContainerHighest,
                   valueColor: AlwaysStoppedAnimation<Color>(_progressColor),
                 ),
               ),

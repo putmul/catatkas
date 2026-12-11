@@ -6,12 +6,11 @@ import '../config/app_theme.dart';
 import '../models/currency_rate_model.dart';
 import '../services/currency_service.dart';
 import '../utils/currency_formatter.dart';
+import '../widgets/app_section_header.dart';
+import '../widgets/skeleton_loader.dart';
 
 class CurrencyPage extends StatefulWidget {
-  const CurrencyPage({
-    super.key,
-    this.currencyService,
-  });
+  const CurrencyPage({super.key, this.currencyService});
 
   final CurrencyService? currencyService;
 
@@ -29,8 +28,9 @@ class _CurrencyPageState extends State<CurrencyPage> {
 
   late final CurrencyService _service;
   late Future<CurrencyRateModel> _ratesFuture;
-  final TextEditingController _amountController =
-      TextEditingController(text: '100000');
+  final TextEditingController _amountController = TextEditingController(
+    text: '100000',
+  );
 
   String _fromCurrency = ApiConfig.defaultBaseCurrency;
   String _toCurrency = 'USD';
@@ -67,8 +67,7 @@ class _CurrencyPageState extends State<CurrencyPage> {
   }
 
   double get _parsedAmount {
-    final normalized =
-        _amountController.text.trim().replaceAll(',', '.');
+    final normalized = _amountController.text.trim().replaceAll(',', '.');
     final parsed = double.tryParse(normalized);
     if (parsed == null || parsed < 0) {
       return 0;
@@ -129,13 +128,11 @@ class _CurrencyPageState extends State<CurrencyPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Kurs Mata Uang',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-        ),
+        title: const Text('Kurs Mata Uang'),
         actions: [
           IconButton(
             onPressed: _reloadRates,
+            color: Colors.white,
             tooltip: 'Perbarui kurs',
             icon: const Icon(Icons.refresh_rounded),
           ),
@@ -146,7 +143,7 @@ class _CurrencyPageState extends State<CurrencyPage> {
           future: _ratesFuture,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const _LoadingView();
+              return const CurrencySkeleton();
             }
 
             if (snapshot.hasError) {
@@ -174,10 +171,7 @@ class _CurrencyPageState extends State<CurrencyPage> {
   Widget _buildContent(BuildContext context, CurrencyRateModel rateData) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final titleColor =
-        isDark ? theme.colorScheme.onSurface : AppColors.textPrimary;
-    final subtitleColor =
-        isDark ? theme.colorScheme.onSurfaceVariant : AppColors.textSecondary;
+    final titleColor = AppColors.textPrimaryOf(context);
 
     final currencies = _orderedCurrencies(rateData);
     final activeFrom = _resolveCurrency(_fromCurrency, currencies);
@@ -220,8 +214,9 @@ class _CurrencyPageState extends State<CurrencyPage> {
           children: [
             _LastUpdatedBanner(
               baseCode: rateData.baseCode,
-              lastUpdateLabel:
-                  CurrencyFormatter.formatApiLastUpdate(rateData.lastUpdate),
+              lastUpdateLabel: CurrencyFormatter.formatApiLastUpdate(
+                rateData.lastUpdate,
+              ),
             ),
             const SizedBox(height: 14),
             Card(
@@ -252,9 +247,7 @@ class _CurrencyPageState extends State<CurrencyPage> {
                         Expanded(
                           child: Text(
                             'Kalkulator Konversi',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
+                            style: AppType.sectionTitle.copyWith(
                               color: titleColor,
                             ),
                             maxLines: 1,
@@ -275,10 +268,8 @@ class _CurrencyPageState extends State<CurrencyPage> {
                       onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
                         labelText: 'Nominal ($activeFrom)',
-                        prefixText:
-                            CurrencyFormatter.currencySymbol(activeFrom),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
+                        prefixText: CurrencyFormatter.currencySymbol(
+                          activeFrom,
                         ),
                       ),
                     ),
@@ -348,9 +339,7 @@ class _CurrencyPageState extends State<CurrencyPage> {
                         gradient: LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
-                          colors: isDark
-                              ? const [Color(0xFF16324F), Color(0xFF0F243A)]
-                              : const [AppColors.primary, Color(0xFF1565C0)],
+                          colors: AppGradients.primary(context),
                         ),
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -359,10 +348,8 @@ class _CurrencyPageState extends State<CurrencyPage> {
                         children: [
                           Text(
                             '${CurrencyFormatter.formatCurrency(amount, currencyCode: activeFrom)} =',
-                            style: const TextStyle(
-                              fontSize: 13,
+                            style: AppType.bodySmall.copyWith(
                               color: Colors.white70,
-                              fontWeight: FontWeight.w500,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -373,9 +360,7 @@ class _CurrencyPageState extends State<CurrencyPage> {
                               convertedAmount,
                               currencyCode: activeTo,
                             ),
-                            style: const TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w700,
+                            style: AppType.balance.copyWith(
                               color: Colors.white,
                             ),
                             maxLines: 1,
@@ -384,8 +369,7 @@ class _CurrencyPageState extends State<CurrencyPage> {
                           const SizedBox(height: 6),
                           Text(
                             '1 $activeFrom = ${CurrencyFormatter.formatExchangeRate(unitRate)} $activeTo',
-                            style: const TextStyle(
-                              fontSize: 12,
+                            style: AppType.label.copyWith(
                               color: Colors.white70,
                             ),
                             maxLines: 1,
@@ -399,29 +383,9 @@ class _CurrencyPageState extends State<CurrencyPage> {
               ),
             ),
             const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Kurs Populer (${rateData.baseCode})',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: titleColor,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'Ketuk untuk pilih',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: subtitleColor,
-                  ),
-                ),
-              ],
+            AppSectionHeader(
+              title: 'Kurs Populer (${rateData.baseCode})',
+              meta: 'Ketuk untuk pilih',
             ),
             const SizedBox(height: 10),
             for (final code in featuredList)
@@ -473,11 +437,7 @@ class _LastUpdatedBanner extends StatelessWidget {
           Expanded(
             child: Text(
               'Basis $baseCode • Pembaruan: $lastUpdateLabel',
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: AppColors.secondary,
-              ),
+              style: AppType.label.copyWith(color: AppColors.secondary),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -507,9 +467,6 @@ class _CurrencyDropdown extends StatelessWidget {
       decoration: InputDecoration(
         labelText: label,
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
@@ -553,10 +510,8 @@ class _RateListCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final titleColor =
-        isDark ? theme.colorScheme.onSurface : AppColors.textPrimary;
-    final subtitleColor =
-        isDark ? theme.colorScheme.onSurfaceVariant : AppColors.textSecondary;
+    final titleColor = AppColors.textPrimaryOf(context);
+    final subtitleColor = AppColors.textSecondaryOf(context);
 
     final inverseRate = rateFromBase > 0 ? 1 / rateFromBase : 0.0;
 
@@ -586,11 +541,9 @@ class _RateListCard extends StatelessWidget {
                 ),
                 child: Text(
                   targetCode,
-                  style: TextStyle(
-                    fontSize: 13,
+                  style: AppType.bodySmall.copyWith(
                     fontWeight: FontWeight.w700,
-                    color:
-                        isSelected ? AppColors.primary : AppColors.secondary,
+                    color: isSelected ? AppColors.primary : AppColors.secondary,
                   ),
                 ),
               ),
@@ -603,10 +556,9 @@ class _RateListCard extends StatelessWidget {
                   children: [
                     Text(
                       CurrencyFormatter.currencyName(targetCode),
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
+                      style: AppType.itemTitle.copyWith(
                         color: titleColor,
+                        fontWeight: FontWeight.w500,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -614,10 +566,7 @@ class _RateListCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       '1 $baseCode = ${CurrencyFormatter.formatExchangeRate(rateFromBase)} $targetCode',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: subtitleColor,
-                      ),
+                      style: AppType.label.copyWith(color: subtitleColor),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -637,21 +586,14 @@ class _RateListCard extends StatelessWidget {
                         currencyCode: baseCode,
                       ),
                       textAlign: TextAlign.end,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: titleColor,
-                      ),
+                      style: AppType.itemTitle.copyWith(color: titleColor),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2),
                     Text(
                       'per 1 $targetCode',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: subtitleColor,
-                      ),
+                      style: AppType.caption.copyWith(color: subtitleColor),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -666,54 +608,17 @@ class _RateListCard extends StatelessWidget {
   }
 }
 
-class _LoadingView extends StatelessWidget {
-  const _LoadingView();
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const CircularProgressIndicator(color: AppColors.primary),
-            const SizedBox(height: 16),
-            Text(
-              'Memuat kurs mata uang terbaru...',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 14,
-                color: isDark
-                    ? Theme.of(context).colorScheme.onSurfaceVariant
-                    : AppColors.textSecondary,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _ErrorView extends StatelessWidget {
-  const _ErrorView({
-    required this.message,
-    required this.onRetry,
-  });
+  const _ErrorView({required this.message, required this.onRetry});
 
   final String message;
   final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final titleColor =
-        isDark ? theme.colorScheme.onSurface : AppColors.textPrimary;
-    final subtitleColor =
-        isDark ? theme.colorScheme.onSurfaceVariant : AppColors.textSecondary;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final titleColor = AppColors.textPrimaryOf(context);
+    final subtitleColor = AppColors.textSecondaryOf(context);
 
     return Center(
       child: Padding(
@@ -743,32 +648,18 @@ class _ErrorView extends StatelessWidget {
                 const SizedBox(height: 14),
                 Text(
                   'Gagal Memuat Kurs',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: titleColor,
-                  ),
+                  style: AppType.sectionTitle.copyWith(color: titleColor),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
                 Text(
                   message,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: subtitleColor,
-                  ),
+                  style: AppType.bodySmall.copyWith(color: subtitleColor),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 20),
                 FilledButton.icon(
                   onPressed: onRetry,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
                   icon: const Icon(Icons.refresh_rounded, size: 18),
                   label: const Text('Coba Lagi'),
                 ),

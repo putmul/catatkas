@@ -7,6 +7,8 @@ import '../models/transaction_model.dart';
 import '../providers/finance_provider.dart';
 import '../providers/theme_provider.dart';
 import '../utils/currency_formatter.dart';
+import '../widgets/app_section_header.dart';
+import '../widgets/month_selector_card.dart';
 import '../widgets/skeleton_loader.dart';
 import '../widgets/summary_card.dart';
 import '../widgets/transaction_tile.dart';
@@ -22,6 +24,7 @@ enum _TransactionFilter { all, income, expense }
 
 class _HomePageState extends State<HomePage> {
   _TransactionFilter _filter = _TransactionFilter.all;
+  bool _isRefreshing = false;
 
   @override
   void initState() {
@@ -36,7 +39,17 @@ class _HomePageState extends State<HomePage> {
   void _changeMonth(FinanceProvider provider, int delta) {
     final current = provider.selectedMonth;
     final next = DateTime(current.year, current.month + delta);
+    final now = DateTime.now();
+    final latestMonth = DateTime(now.year, now.month);
+    if (next.isAfter(latestMonth)) {
+      return;
+    }
     provider.setMonth(next.month, next.year);
+  }
+
+  bool _canGoToNextMonth(FinanceProvider provider) {
+    final now = DateTime.now();
+    return provider.selectedMonth.isBefore(DateTime(now.year, now.month));
   }
 
   Future<void> _openTransactionForm([TransactionModel? transaction]) async {
@@ -124,11 +137,20 @@ class _HomePageState extends State<HomePage> {
     FinanceProvider provider,
     ThemeProvider? preferences,
   ) async {
-    final futures = <Future<void>>[provider.refreshFromRemote()];
-    if (preferences != null) {
-      futures.add(preferences.refreshRates());
+    if (mounted) {
+      setState(() => _isRefreshing = true);
     }
-    await Future.wait(futures);
+    try {
+      final futures = <Future<void>>[provider.refreshFromRemote()];
+      if (preferences != null) {
+        futures.add(preferences.refreshRates());
+      }
+      await Future.wait(futures);
+    } finally {
+      if (mounted) {
+        setState(() => _isRefreshing = false);
+      }
+    }
   }
 
   int _countWarningBudgets(FinanceProvider provider) {
@@ -147,6 +169,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final provider = context.watch<FinanceProvider>();
     final preferences = context.watch<ThemeProvider?>();
     final currencyCode = preferences?.displayCurrencyCode ?? 'IDR';
@@ -156,8 +179,6 @@ class _HomePageState extends State<HomePage> {
         (preferences != null && preferences.defaultCurrency != currencyCode
             ? 'Kurs belum tersedia. Nominal sementara ditampilkan dalam IDR.'
             : null);
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final periodLabel = CurrencyFormatter.formatMonthYear(
       provider.selectedMonthNumber,
       provider.selectedYear,
@@ -167,19 +188,18 @@ class _HomePageState extends State<HomePage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Catatkas',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-        ),
+        title: const Text('Catatkas'),
         actions: [
-          IconButton.filledTonal(
-            onPressed: provider.isLoading
+          IconButton(
+            onPressed: provider.isLoading || _isRefreshing
                 ? null
                 : () => _refreshData(provider, preferences),
+            color: Colors.white,
+            disabledColor: Colors.white54,
             tooltip: 'Sinkronisasi data',
             icon: const Icon(Icons.sync_rounded),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
         ],
       ),
       drawer: _HomeDrawer(
@@ -187,9 +207,12 @@ class _HomePageState extends State<HomePage> {
         onOpenBudget: () => _openBudgetPage(provider),
       ),
       body: SafeArea(
-        child: provider.isLoading && provider.transactions.isEmpty
-            ? const HomeSkeleton()
-            : RefreshIndicator(
+        child: Stack(
+          children: [
+            if (provider.isLoading && provider.transactions.isEmpty)
+              const HomeSkeleton()
+            else
+              RefreshIndicator(
                 color: AppColors.primary,
                 onRefresh: () => _refreshData(provider, preferences),
                 child: ListView.builder(
@@ -206,7 +229,6 @@ class _HomePageState extends State<HomePage> {
                         periodLabel: periodLabel,
                         filteredCount: filteredTransactions.length,
                         warningBudgets: warningBudgets,
-                        isDark: isDark,
                         currencyCode: currencyCode,
                         exchangeRate: exchangeRate,
                         currencyNotice: currencyNotice,
@@ -234,6 +256,17 @@ class _HomePageState extends State<HomePage> {
                   },
                 ),
               ),
+            if (_isRefreshing)
+              Positioned.fill(
+                child: AbsorbPointer(
+                  child: ColoredBox(
+                    color: theme.scaffoldBackgroundColor,
+                    child: const HomeSkeleton(),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -244,26 +277,19 @@ class _HomePageState extends State<HomePage> {
     required String periodLabel,
     required int filteredCount,
     required int warningBudgets,
-    required bool isDark,
     required String currencyCode,
     required double exchangeRate,
     required String? currencyNotice,
   }) {
-    final theme = Theme.of(context);
-    final titleColor = isDark
-        ? theme.colorScheme.onSurface
-        : AppColors.textPrimary;
-    final subtitleColor = isDark
-        ? theme.colorScheme.onSurfaceVariant
-        : AppColors.textSecondary;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _MonthSelectorCard(
+        MonthSelectorCard(
           periodLabel: periodLabel,
           onPrevious: () => _changeMonth(provider, -1),
-          onNext: () => _changeMonth(provider, 1),
+          onNext: _canGoToNextMonth(provider)
+              ? () => _changeMonth(provider, 1)
+              : null,
         ),
         if (provider.isLoading) ...[
           const SizedBox(height: 8),
@@ -332,30 +358,9 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
         const SizedBox(height: 20),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Transaksi Bulan Ini',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: titleColor,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              '$filteredCount transaksi',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: subtitleColor,
-              ),
-            ),
-          ],
+        AppSectionHeader(
+          title: 'Transaksi Bulan Ini',
+          meta: '$filteredCount transaksi',
         ),
         const SizedBox(height: 10),
         SingleChildScrollView(
@@ -394,74 +399,6 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-class _MonthSelectorCard extends StatelessWidget {
-  const _MonthSelectorCard({
-    required this.periodLabel,
-    required this.onPrevious,
-    required this.onNext,
-  });
-
-  final String periodLabel;
-  final VoidCallback onPrevious;
-  final VoidCallback onNext;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final textColor = isDark
-        ? theme.colorScheme.onSurface
-        : AppColors.textPrimary;
-
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-        child: Row(
-          children: [
-            IconButton(
-              onPressed: onPrevious,
-              tooltip: 'Bulan sebelumnya',
-              icon: const Icon(Icons.chevron_left_rounded),
-            ),
-            Expanded(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.calendar_month_rounded,
-                    size: 18,
-                    color: AppColors.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      periodLabel,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: textColor,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            IconButton(
-              onPressed: onNext,
-              tooltip: 'Bulan berikutnya',
-              icon: const Icon(Icons.chevron_right_rounded),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _QuickActionButton extends StatelessWidget {
   const _QuickActionButton({
     required this.icon,
@@ -481,9 +418,7 @@ class _QuickActionButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final textColor = isDark
-        ? theme.colorScheme.onSurface
-        : AppColors.textPrimary;
+    final textColor = AppColors.textPrimaryOf(context);
 
     return Card(
       margin: EdgeInsets.zero,
@@ -522,7 +457,7 @@ class _QuickActionButton extends StatelessWidget {
                         ),
                         child: Text(
                           '$badgeCount',
-                          style: const TextStyle(
+                          style: AppType.caption.copyWith(
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
                             color: Colors.white,
@@ -535,10 +470,9 @@ class _QuickActionButton extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+                style: AppType.label.copyWith(
                   color: textColor,
+                  fontWeight: FontWeight.w600,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -579,11 +513,7 @@ class _BudgetAlertStrip extends StatelessWidget {
               Expanded(
                 child: Text(
                   '$warningCount kategori anggaran telah melebihi 80% batas bulan ini.',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.warning,
-                  ),
+                  style: AppType.label.copyWith(color: AppColors.warning),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -628,11 +558,7 @@ class _SyncStatusBanner extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.warning,
-                fontWeight: FontWeight.w500,
-              ),
+              style: AppType.label.copyWith(color: AppColors.warning),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
@@ -668,11 +594,7 @@ class _CurrencyFallbackNotice extends StatelessWidget {
       ),
       child: Text(
         message,
-        style: TextStyle(
-          fontSize: 12,
-          color: AppColors.warning,
-          fontWeight: FontWeight.w500,
-        ),
+        style: AppType.label.copyWith(color: AppColors.warning),
       ),
     );
   }
@@ -700,14 +622,9 @@ class _FilterPill extends StatelessWidget {
       onSelected: (_) => onSelected(),
       showCheckmark: false,
       selectedColor: activeColor.withValues(alpha: isDark ? 0.30 : 0.16),
-      labelStyle: TextStyle(
-        fontSize: 12,
+      labelStyle: AppType.label.copyWith(
         fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-        color: selected
-            ? activeColor
-            : (isDark
-                  ? Theme.of(context).colorScheme.onSurfaceVariant
-                  : AppColors.textSecondary),
+        color: selected ? activeColor : AppColors.textSecondaryOf(context),
       ),
       side: BorderSide(
         color: selected
@@ -736,12 +653,8 @@ class _EmptyTransactionsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final titleColor = isDark
-        ? theme.colorScheme.onSurface
-        : AppColors.textPrimary;
-    final subtitleColor = isDark
-        ? theme.colorScheme.onSurfaceVariant
-        : AppColors.textSecondary;
+    final titleColor = AppColors.textPrimaryOf(context);
+    final subtitleColor = AppColors.textSecondaryOf(context);
 
     final isFilteredEmpty =
         hasAnyTransaction && filter != _TransactionFilter.all;
@@ -774,11 +687,7 @@ class _EmptyTransactionsCard extends StatelessWidget {
                   ? 'Tidak ada transaksi pada filter ini'
                   : 'Belum ada transaksi bulan ini',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: titleColor,
-              ),
+              style: AppType.cardTitle.copyWith(color: titleColor),
             ),
             const SizedBox(height: 6),
             Text(
@@ -786,7 +695,7 @@ class _EmptyTransactionsCard extends StatelessWidget {
                   ? 'Coba tampilkan semua transaksi atau catat transaksi baru.'
                   : 'Mulai catat pemasukan dan pengeluaranmu agar keuangan tetap terkendali.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: subtitleColor),
+              style: AppType.label.copyWith(color: subtitleColor),
             ),
             const SizedBox(height: 16),
             if (isFilteredEmpty)
@@ -797,13 +706,6 @@ class _EmptyTransactionsCard extends StatelessWidget {
             else
               FilledButton.icon(
                 onPressed: onAddPressed,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
                 icon: const Icon(Icons.add_rounded, size: 18),
                 label: const Text('Tambah Transaksi'),
               ),
@@ -822,11 +724,6 @@ class _HomeDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final headerColors = isDark
-        ? const [Color(0xFF16324F), Color(0xFF0F243A)]
-        : const [AppColors.primary, Color(0xFF1565C0)];
-
     return Drawer(
       child: SafeArea(
         top: false,
@@ -844,7 +741,7 @@ class _HomeDrawer extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: headerColors,
+                  colors: AppGradients.primary(context),
                 ),
               ),
               child: Column(
@@ -864,18 +761,17 @@ class _HomeDrawer extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  const Text(
+                  Text(
                     'Catatkas',
-                    style: TextStyle(
+                    style: AppType.balance.copyWith(
                       fontSize: 20,
-                      fontWeight: FontWeight.w700,
                       color: Colors.white,
                     ),
                   ),
                   const SizedBox(height: 2),
-                  const Text(
+                  Text(
                     'Keuangan Mahasiswa',
-                    style: TextStyle(fontSize: 13, color: Colors.white70),
+                    style: AppType.bodySmall.copyWith(color: Colors.white70),
                   ),
                   const SizedBox(height: 10),
                   Container(
@@ -889,11 +785,7 @@ class _HomeDrawer extends StatelessWidget {
                     ),
                     child: Text(
                       'Periode: $periodLabel',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Colors.white,
-                        fontWeight: FontWeight.w500,
-                      ),
+                      style: AppType.label.copyWith(color: Colors.white),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -952,17 +844,14 @@ class _HomeDrawer extends StatelessWidget {
                   Icon(
                     Icons.offline_pin_outlined,
                     size: 16,
-                    color: isDark ? Colors.white54 : AppColors.textSecondary,
+                    color: AppColors.textSecondaryOf(context),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Mendukung cache offline SQLite',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: isDark
-                            ? Colors.white54
-                            : AppColors.textSecondary,
+                      style: AppType.label.copyWith(
+                        color: AppColors.textSecondaryOf(context),
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -999,27 +888,21 @@ class _DrawerTile extends StatelessWidget {
         icon,
         color: selected
             ? AppColors.primary
-            : (isDark
-                  ? Theme.of(context).colorScheme.onSurfaceVariant
-                  : AppColors.textSecondary),
+            : AppColors.textSecondaryOf(context),
       ),
       title: Text(
         title,
-        style: TextStyle(
-          fontSize: 14,
+        style: AppType.itemTitle.copyWith(
           fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
           color: selected
               ? AppColors.primary
-              : (isDark
-                    ? Theme.of(context).colorScheme.onSurface
-                    : AppColors.textPrimary),
+              : AppColors.textPrimaryOf(context),
         ),
       ),
       selected: selected,
       selectedTileColor: AppColors.primary.withValues(
         alpha: isDark ? 0.20 : 0.10,
       ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       onTap: onTap,
     );
   }

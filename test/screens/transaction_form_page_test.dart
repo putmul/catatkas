@@ -82,6 +82,32 @@ void main() {
     expect(find.text('Kategori wajib dipilih'), findsOneWidget);
   });
 
+  testWidgets('menu kategori muncul di bawah field dengan lebar yang sama', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+
+    final field = find.byKey(const ValueKey('transaction-category'));
+    final fieldRect = tester.getRect(field);
+
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+
+    final menuItem = find
+        .ancestor(
+          of: find.text('Makan').last,
+          matching: find.byType(PopupMenuItem<String>),
+        )
+        .first;
+    final menuRect = tester.getRect(menuItem);
+
+    expect(menuRect.top, greaterThanOrEqualTo(fieldRect.bottom));
+    expect(menuRect.width, closeTo(fieldRect.width, 0.5));
+
+    await tester.tap(find.text('Makan').last);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('menyimpan transaksi dan menutup halaman', (tester) async {
     await pumpApp(tester);
 

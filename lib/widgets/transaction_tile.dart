@@ -47,12 +47,8 @@ class TransactionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final titleColor = isDark
-        ? theme.colorScheme.onSurface
-        : AppColors.textPrimary;
-    final subtitleColor = isDark
-        ? theme.colorScheme.onSurfaceVariant
-        : AppColors.textSecondary;
+    final titleColor = AppColors.textPrimaryOf(context);
+    final subtitleColor = AppColors.textSecondaryOf(context);
     final note = transaction.note?.trim();
     final hasNote = note != null && note.isNotEmpty;
     final hasCategory = transaction.category.trim().isNotEmpty;
@@ -98,10 +94,9 @@ class TransactionTile extends StatelessWidget {
                           flex: 3,
                           child: Text(
                             transaction.title,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
+                            style: AppType.itemTitle.copyWith(
                               color: titleColor,
+                              fontWeight: FontWeight.w500,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -126,9 +121,7 @@ class TransactionTile extends StatelessWidget {
                                 child: Text(
                                   amountText,
                                   textAlign: TextAlign.end,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
+                                  style: AppType.itemTitle.copyWith(
                                     color: _accentColor,
                                   ),
                                   maxLines: 1,
@@ -158,9 +151,7 @@ class TransactionTile extends StatelessWidget {
                               ),
                               child: Text(
                                 transaction.category,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
+                                style: AppType.label.copyWith(
                                   color: AppColors.secondary,
                                 ),
                                 maxLines: 1,
@@ -173,10 +164,9 @@ class TransactionTile extends StatelessWidget {
                         Flexible(
                           child: Text(
                             CurrencyFormatter.formatDate(transaction.date),
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w400,
+                            style: AppType.label.copyWith(
                               color: subtitleColor,
+                              fontWeight: FontWeight.w400,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -188,10 +178,9 @@ class TransactionTile extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         note,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w400,
+                        style: AppType.label.copyWith(
                           color: subtitleColor,
+                          fontWeight: FontWeight.w400,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

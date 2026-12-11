@@ -16,6 +16,7 @@ import 'screens/home_page.dart';
 import 'screens/login_page.dart';
 import 'screens/register_page.dart';
 import 'screens/settings_page.dart';
+import 'screens/splash_page.dart';
 import 'screens/transaction_form_page.dart';
 import 'services/auth_service.dart';
 import 'services/prefs_service.dart';
@@ -54,7 +55,7 @@ class MyApp extends StatelessWidget {
         builder: (context, auth, _) {
           final uid = auth.user?.uid;
           if (uid == null) {
-            return _AppNavigator(isAuthenticated: false);
+            return const _AppNavigator();
           }
           return ChangeNotifierProvider(
             key: ValueKey(uid),
@@ -71,26 +72,26 @@ class _AuthenticatedApp extends StatelessWidget {
   const _AuthenticatedApp();
   @override
   Widget build(BuildContext context) {
-    return const _AppNavigator(isAuthenticated: true);
+    return const _AppNavigator();
   }
 }
 
 class _AppNavigator extends StatelessWidget {
-  const _AppNavigator({required this.isAuthenticated});
-
-  final bool isAuthenticated;
+  const _AppNavigator();
 
   @override
   Widget build(BuildContext context) {
     return Consumer<ThemeProvider>(
       builder: (context, theme, _) => MaterialApp(
         title: 'Catatkas',
+        debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
         themeMode: theme.themeMode,
-        initialRoute: isAuthenticated ? AppRoutes.home : AppRoutes.login,
+        initialRoute: AppRoutes.splash,
         onGenerateRoute: (settings) {
           final page = switch (settings.name) {
+            AppRoutes.splash => const SplashPage(),
             AppRoutes.login => const LoginPage(),
             AppRoutes.register => const RegisterPage(),
             AppRoutes.home => const HomePage(),
