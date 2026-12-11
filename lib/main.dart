@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
 
+import 'dart:async';
+
 import 'firebase_options.dart';
 import 'config/app_routes.dart';
 import 'config/app_theme.dart';
@@ -26,6 +28,7 @@ Future<void> main() async {
   final themeProvider = ThemeProvider(prefsService);
   await themeProvider.loadPreferences();
   runApp(MyApp(themeProvider: themeProvider));
+  unawaited(themeProvider.refreshRates());
 }
 
 class MyApp extends StatelessWidget {
@@ -40,7 +43,9 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider<ThemeProvider>(
           create: (_) {
             final provider = themeProvider ?? ThemeProvider(PrefsService());
-            if (themeProvider == null) provider.loadPreferences();
+            if (themeProvider == null) {
+              provider.loadPreferences().then((_) => provider.refreshRates());
+            }
             return provider;
           },
         ),

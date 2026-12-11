@@ -67,9 +67,22 @@ class SettingsPage extends StatelessWidget {
                   DropdownMenuItem(value: 'IDR', child: Text('IDR')),
                   DropdownMenuItem(value: 'USD', child: Text('USD')),
                   DropdownMenuItem(value: 'EUR', child: Text('EUR')),
+                  DropdownMenuItem(value: 'JPY', child: Text('JPY')),
+                  DropdownMenuItem(value: 'SGD', child: Text('SGD')),
+                  DropdownMenuItem(value: 'MYR', child: Text('MYR')),
                 ],
                 onChanged: (value) {
-                  if (value != null) theme.setDefaultCurrency(value);
+                  if (value == null) return;
+                  theme.setDefaultCurrency(value).then((updated) {
+                    if (!context.mounted || updated) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Kurs mata uang belum tersedia. Coba lagi setelah data kurs dimuat.',
+                        ),
+                      ),
+                    );
+                  });
                 },
               ),
             ),

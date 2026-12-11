@@ -4,7 +4,10 @@ import 'package:provider/provider.dart';
 
 import '../models/transaction_model.dart';
 import '../providers/finance_provider.dart';
+import '../providers/theme_provider.dart';
+import '../utils/currency_formatter.dart';
 import '../widgets/budget_progress_card.dart';
+import '../widgets/skeleton_loader.dart';
 
 class BudgetPage extends StatefulWidget {
   const BudgetPage({super.key});
@@ -64,9 +67,16 @@ class _BudgetPageState extends State<BudgetPage> {
   }
 
   Future<void> _editBudget(FinanceProvider provider, String category) async {
+    final preferences = context.read<ThemeProvider?>();
+    final currencyCode = preferences?.displayCurrencyCode ?? 'IDR';
+    final exchangeRate = preferences?.displayExchangeRate ?? 1;
     final budget = provider.budgetForCategory(category);
     final controller = TextEditingController(
-      text: budget == null ? '' : budget.limitAmount.toStringAsFixed(0),
+      text: budget == null
+          ? ''
+          : (budget.limitAmount * exchangeRate).toStringAsFixed(
+              _decimalDigits(currencyCode),
+            ),
     );
 
     final limit = await showDialog<double>(
@@ -76,11 +86,13 @@ class _BudgetPageState extends State<BudgetPage> {
         content: TextField(
           controller: controller,
           autofocus: true,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: const InputDecoration(
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+          ],
+          decoration: InputDecoration(
             labelText: 'Batas anggaran',
-            prefixText: 'Rp ',
+            prefixText: CurrencyFormatter.currencySymbol(currencyCode),
           ),
         ),
         actions: [
@@ -90,7 +102,9 @@ class _BudgetPageState extends State<BudgetPage> {
           ),
           FilledButton(
             onPressed: () {
-              final value = double.tryParse(controller.text);
+              final value = double.tryParse(
+                controller.text.trim().replaceAll(',', '.'),
+              );
               if (value == null || value <= 0) {
                 return;
               }
@@ -108,7 +122,7 @@ class _BudgetPageState extends State<BudgetPage> {
 
     final message = await provider.saveBudget(
       category: category,
-      limit: limit,
+      limit: limit / exchangeRate,
       month: provider.selectedMonthNumber,
       year: provider.selectedYear,
     );
@@ -118,13 +132,14 @@ class _BudgetPageState extends State<BudgetPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          message ??
-              provider.errorMessage ??
-              'Gagal menyimpan anggaran.',
+          message ?? provider.errorMessage ?? 'Gagal menyimpan anggaran.',
         ),
       ),
     );
   }
+
+  int _decimalDigits(String currencyCode) =>
+      {'IDR', 'JPY', 'KRW'}.contains(currencyCode) ? 0 : 2;
 
   Future<void> _deleteBudget(FinanceProvider provider, String category) async {
     final budget = provider.budgetForCategory(category);
@@ -168,6 +183,9 @@ class _BudgetPageState extends State<BudgetPage> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<FinanceProvider>();
+    final preferences = context.watch<ThemeProvider?>();
+    final currencyCode = preferences?.displayCurrencyCode ?? 'IDR';
+    final exchangeRate = preferences?.displayExchangeRate ?? 1;
     final month = provider.selectedMonth;
 
     return Scaffold(
@@ -202,25 +220,30 @@ class _BudgetPageState extends State<BudgetPage> {
                 ],
               ),
             ),
-            if (provider.isLoading) const LinearProgressIndicator(),
             Expanded(
-              child: ListView.builder(
-                padding: const EdgeInsets.all(16),
-                itemCount: TransactionModel.categories.length,
-                itemBuilder: (context, index) {
-                  final category = TransactionModel.categories[index];
-                  final budget = provider.budgetForCategory(category);
-                  return BudgetProgressCard(
-                    category: category,
-                    spent: provider.spentForCategory(category),
-                    limitAmount: budget?.limitAmount ?? 0,
-                    onTap: () => _editBudget(provider, category),
-                    onDelete: budget == null
-                        ? null
-                        : () => _deleteBudget(provider, category),
-                  );
-                },
-              ),
+              child: provider.isLoading && provider.budgets.isEmpty
+                  ? BudgetSkeleton(
+                      itemCount: TransactionModel.categories.length,
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: TransactionModel.categories.length,
+                      itemBuilder: (context, index) {
+                        final category = TransactionModel.categories[index];
+                        final budget = provider.budgetForCategory(category);
+                        return BudgetProgressCard(
+                          category: category,
+                          spent: provider.spentForCategory(category),
+                          limitAmount: budget?.limitAmount ?? 0,
+                          currencyCode: currencyCode,
+                          exchangeRate: exchangeRate,
+                          onTap: () => _editBudget(provider, category),
+                          onDelete: budget == null
+                              ? null
+                              : () => _deleteBudget(provider, category),
+                        );
+                      },
+                    ),
             ),
           ],
         ),

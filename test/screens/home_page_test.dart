@@ -37,66 +37,69 @@ FinanceProvider _createProvider({
 
 void main() {
   group('HomePage', () {
-    testWidgets('menampilkan ringkasan saldo, peringatan anggaran, dan transaksi',
-        (tester) async {
-      tester.view.physicalSize = const Size(412, 915);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.reset);
+    testWidgets(
+      'menampilkan ringkasan saldo, peringatan anggaran, dan transaksi',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
 
-      final provider = _createProvider(
-        transactions: [
-          TransactionModel(
-            id: 'tx-1',
-            title: 'Uang Saku Bulanan',
-            amount: 2000000,
-            type: TransactionModel.typeIncome,
-            category: 'Uang Saku',
-            date: DateTime(2026, 12, 1),
-          ),
-          TransactionModel(
-            id: 'tx-2',
-            title: 'Makan Siang Warteg',
-            amount: 500000,
-            type: TransactionModel.typeExpense,
-            category: 'Makan',
-            date: DateTime(2026, 12, 10),
-          ),
-        ],
-        budgets: [
-          BudgetModel(
-            id: BudgetModel.buildId('Makan', 12, 2026),
-            category: 'Makan',
-            limitAmount: 550000,
-            month: 12,
-            year: 2026,
-          ),
-        ],
-      );
+        final provider = _createProvider(
+          transactions: [
+            TransactionModel(
+              id: 'tx-1',
+              title: 'Uang Saku Bulanan',
+              amount: 2000000,
+              type: TransactionModel.typeIncome,
+              category: 'Uang Saku',
+              date: DateTime(2026, 12, 1),
+            ),
+            TransactionModel(
+              id: 'tx-2',
+              title: 'Makan Siang Warteg',
+              amount: 500000,
+              type: TransactionModel.typeExpense,
+              category: 'Makan',
+              date: DateTime(2026, 12, 10),
+            ),
+          ],
+          budgets: [
+            BudgetModel(
+              id: BudgetModel.buildId('Makan', 12, 2026),
+              category: 'Makan',
+              limitAmount: 550000,
+              month: 12,
+              year: 2026,
+            ),
+          ],
+        );
 
-      await tester.pumpWidget(
-        ChangeNotifierProvider<FinanceProvider>.value(
-          value: provider,
-          child: MaterialApp(
-            theme: AppTheme.light,
-            home: const HomePage(),
+        await tester.pumpWidget(
+          ChangeNotifierProvider<FinanceProvider>.value(
+            value: provider,
+            child: MaterialApp(theme: AppTheme.light, home: const HomePage()),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byType(SummaryCard), findsOneWidget);
-      expect(find.byType(TransactionTile), findsNWidgets(2));
-      expect(find.text('Rp 1.500.000'), findsOneWidget);
-      expect(find.text('Uang Saku Bulanan'), findsOneWidget);
-      expect(find.text('Makan Siang Warteg'), findsOneWidget);
-      expect(
-        find.textContaining('1 kategori anggaran telah melebihi 80%'),
-        findsOneWidget,
-      );
-    });
+        expect(find.byType(SummaryCard), findsOneWidget);
+        expect(find.byType(FloatingActionButton), findsNothing);
+        expect(find.byTooltip('Kurs mata uang'), findsNothing);
+        expect(find.byTooltip('Sinkronisasi data'), findsOneWidget);
+        expect(find.byType(TransactionTile), findsNWidgets(2));
+        expect(find.text('Rp 1.500.000'), findsOneWidget);
+        expect(find.text('Uang Saku Bulanan'), findsOneWidget);
+        expect(find.text('Makan Siang Warteg'), findsOneWidget);
+        expect(
+          find.textContaining('1 kategori anggaran telah melebihi 80%'),
+          findsOneWidget,
+        );
+      },
+    );
 
-    testWidgets('filter chip menyaring transaksi pemasukan dan pengeluaran',
-        (tester) async {
+    testWidgets('filter chip menyaring transaksi pemasukan dan pengeluaran', (
+      tester,
+    ) async {
       final provider = _createProvider(
         transactions: [
           TransactionModel(
@@ -121,10 +124,7 @@ void main() {
       await tester.pumpWidget(
         ChangeNotifierProvider<FinanceProvider>.value(
           value: provider,
-          child: MaterialApp(
-            theme: AppTheme.light,
-            home: const HomePage(),
-          ),
+          child: MaterialApp(theme: AppTheme.light, home: const HomePage()),
         ),
       );
       await tester.pumpAndSettle();
@@ -140,8 +140,9 @@ void main() {
       expect(find.text('Ojek Kampus'), findsOneWidget);
     });
 
-    testWidgets('navigasi ke form tambah/edit dan menampilkan SnackBar hasil',
-        (tester) async {
+    testWidgets('navigasi ke form tambah/edit dan menampilkan SnackBar hasil', (
+      tester,
+    ) async {
       Object? receivedArgument = 'UNSET';
       final tx = TransactionModel(
         id: 'tx-edit',
@@ -176,8 +177,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Mode Tambah lewat FAB (arguments harus null)
-      await tester.tap(find.byType(FloatingActionButton));
+      // Mode Tambah lewat aksi Catat (arguments harus null)
+      await tester.tap(find.text('Catat'));
       await tester.pumpAndSettle();
       expect(receivedArgument, isNull);
 
@@ -192,8 +193,9 @@ void main() {
       expect((receivedArgument as TransactionModel).id, 'tx-edit');
     });
 
-    testWidgets('Drawer menavigasi ke Anggaran dengan argumen bulan & tahun',
-        (tester) async {
+    testWidgets('Drawer menavigasi ke Anggaran dengan argumen bulan & tahun', (
+      tester,
+    ) async {
       Object? budgetArgs;
       final provider = _createProvider(initialMonth: DateTime(2026, 12));
 
@@ -228,18 +230,21 @@ void main() {
       expect(find.text('Kurs Mata Uang'), findsOneWidget);
       expect(find.text('Pengaturan'), findsOneWidget);
 
-      await tester.tap(find.descendant(
-        of: find.byType(Drawer),
-        matching: find.text('Anggaran'),
-      ));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Drawer),
+          matching: find.text('Anggaran'),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.text('Halaman Anggaran'), findsOneWidget);
       expect(budgetArgs, {'month': 12, 'year': 2026});
     });
 
-    testWidgets('menghapus transaksi melalui dialog konfirmasi',
-        (tester) async {
+    testWidgets('menghapus transaksi melalui dialog konfirmasi', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(412, 915);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -260,10 +265,7 @@ void main() {
       await tester.pumpWidget(
         ChangeNotifierProvider<FinanceProvider>.value(
           value: provider,
-          child: MaterialApp(
-            theme: AppTheme.light,
-            home: const HomePage(),
-          ),
+          child: MaterialApp(theme: AppTheme.light, home: const HomePage()),
         ),
       );
       await tester.pumpAndSettle();
@@ -281,8 +283,9 @@ void main() {
       expect(find.text('Transaksi dihapus'), findsOneWidget);
     });
 
-    testWidgets('tidak overflow pada layar sempit di mode gelap',
-        (tester) async {
+    testWidgets('tidak overflow pada layar sempit di mode gelap', (
+      tester,
+    ) async {
       final provider = _createProvider(
         transactions: [
           TransactionModel(

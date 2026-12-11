@@ -9,12 +9,14 @@ class TransactionTile extends StatelessWidget {
     super.key,
     required this.transaction,
     this.currencyCode = 'IDR',
+    this.exchangeRate = 1,
     this.onTap,
     this.onDelete,
   });
 
   final TransactionModel transaction;
   final String currencyCode;
+  final double exchangeRate;
   final VoidCallback? onTap;
   final VoidCallback? onDelete;
 
@@ -45,15 +47,18 @@ class TransactionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final titleColor =
-        isDark ? theme.colorScheme.onSurface : AppColors.textPrimary;
-    final subtitleColor =
-        isDark ? theme.colorScheme.onSurfaceVariant : AppColors.textSecondary;
+    final titleColor = isDark
+        ? theme.colorScheme.onSurface
+        : AppColors.textPrimary;
+    final subtitleColor = isDark
+        ? theme.colorScheme.onSurfaceVariant
+        : AppColors.textSecondary;
     final note = transaction.note?.trim();
     final hasNote = note != null && note.isNotEmpty;
+    final hasCategory = transaction.category.trim().isNotEmpty;
 
     final amountText = CurrencyFormatter.formatTransactionAmount(
-      transaction.amount,
+      transaction.amount * exchangeRate,
       isIncome: _isIncome,
       currencyCode: currencyCode,
     );
@@ -138,31 +143,33 @@ class TransactionTile extends StatelessWidget {
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        Flexible(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.secondary.withValues(
-                                alpha: isDark ? 0.22 : 0.12,
+                        if (hasCategory) ...[
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
                               ),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              transaction.category,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.secondary,
+                              decoration: BoxDecoration(
+                                color: AppColors.secondary.withValues(
+                                  alpha: isDark ? 0.22 : 0.12,
+                                ),
+                                borderRadius: BorderRadius.circular(6),
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              child: Text(
+                                transaction.category,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.secondary,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
+                          const SizedBox(width: 8),
+                        ],
                         Flexible(
                           child: Text(
                             CurrencyFormatter.formatDate(transaction.date),
@@ -195,15 +202,17 @@ class TransactionTile extends StatelessWidget {
               ),
               if (onDelete != null) ...[
                 const SizedBox(width: 4),
-                IconButton(
+                IconButton.filledTonal(
                   onPressed: onDelete,
                   tooltip: 'Hapus transaksi',
                   visualDensity: VisualDensity.compact,
-                  icon: const Icon(
-                    Icons.delete_outline,
-                    color: AppColors.expense,
-                    size: 20,
+                  style: IconButton.styleFrom(
+                    foregroundColor: AppColors.expense,
+                    backgroundColor: AppColors.expense.withValues(
+                      alpha: isDark ? 0.18 : 0.08,
+                    ),
                   ),
+                  icon: const Icon(Icons.delete_outline, size: 20),
                 ),
               ],
             ],

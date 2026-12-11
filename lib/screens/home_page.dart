@@ -5,7 +5,9 @@ import '../config/app_routes.dart';
 import '../config/app_theme.dart';
 import '../models/transaction_model.dart';
 import '../providers/finance_provider.dart';
+import '../providers/theme_provider.dart';
 import '../utils/currency_formatter.dart';
+import '../widgets/skeleton_loader.dart';
 import '../widgets/summary_card.dart';
 import '../widgets/transaction_tile.dart';
 
@@ -45,9 +47,8 @@ class _HomePageState extends State<HomePage> {
     );
 
     if (result != null && result is String && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(result)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(result)));
     }
   }
 
@@ -119,6 +120,17 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  Future<void> _refreshData(
+    FinanceProvider provider,
+    ThemeProvider? preferences,
+  ) async {
+    final futures = <Future<void>>[provider.refreshFromRemote()];
+    if (preferences != null) {
+      futures.add(preferences.refreshRates());
+    }
+    await Future.wait(futures);
+  }
+
   int _countWarningBudgets(FinanceProvider provider) {
     var count = 0;
     for (final budget in provider.budgets) {
@@ -136,6 +148,14 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<FinanceProvider>();
+    final preferences = context.watch<ThemeProvider?>();
+    final currencyCode = preferences?.displayCurrencyCode ?? 'IDR';
+    final exchangeRate = preferences?.displayExchangeRate ?? 1;
+    final currencyNotice =
+        preferences?.rateError ??
+        (preferences != null && preferences.defaultCurrency != currencyCode
+            ? 'Kurs belum tersedia. Nominal sementara ditampilkan dalam IDR.'
+            : null);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final periodLabel = CurrencyFormatter.formatMonthYear(
@@ -152,70 +172,68 @@ class _HomePageState extends State<HomePage> {
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
         ),
         actions: [
-          IconButton(
-            onPressed: () => Navigator.pushNamed(context, AppRoutes.currency),
-            tooltip: 'Kurs mata uang',
-            icon: const Icon(Icons.currency_exchange_rounded),
-          ),
-          IconButton(
-            onPressed: provider.isLoading ? null : provider.refreshFromRemote,
+          IconButton.filledTonal(
+            onPressed: provider.isLoading
+                ? null
+                : () => _refreshData(provider, preferences),
             tooltip: 'Sinkronisasi data',
             icon: const Icon(Icons.sync_rounded),
           ),
+          const SizedBox(width: 8),
         ],
       ),
       drawer: _HomeDrawer(
         periodLabel: periodLabel,
         onOpenBudget: () => _openBudgetPage(provider),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openTransactionForm(),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Transaksi'),
-      ),
       body: SafeArea(
-        child: RefreshIndicator(
-          color: AppColors.primary,
-          onRefresh: provider.refreshFromRemote,
-          child: ListView.builder(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
-            itemCount: filteredTransactions.isEmpty
-                ? 2
-                : filteredTransactions.length + 1,
-            itemBuilder: (context, index) {
-              if (index == 0) {
-                return _buildDashboardHeader(
-                  context: context,
-                  provider: provider,
-                  periodLabel: periodLabel,
-                  filteredCount: filteredTransactions.length,
-                  warningBudgets: warningBudgets,
-                  isDark: isDark,
-                );
-              }
+        child: provider.isLoading && provider.transactions.isEmpty
+            ? const HomeSkeleton()
+            : RefreshIndicator(
+                color: AppColors.primary,
+                onRefresh: () => _refreshData(provider, preferences),
+                child: ListView.builder(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                  itemCount: filteredTransactions.isEmpty
+                      ? 2
+                      : filteredTransactions.length + 1,
+                  itemBuilder: (context, index) {
+                    if (index == 0) {
+                      return _buildDashboardHeader(
+                        context: context,
+                        provider: provider,
+                        periodLabel: periodLabel,
+                        filteredCount: filteredTransactions.length,
+                        warningBudgets: warningBudgets,
+                        isDark: isDark,
+                        currencyCode: currencyCode,
+                        exchangeRate: exchangeRate,
+                        currencyNotice: currencyNotice,
+                      );
+                    }
 
-              if (filteredTransactions.isEmpty) {
-                return _EmptyTransactionsCard(
-                  hasAnyTransaction: provider.transactions.isNotEmpty,
-                  filter: _filter,
-                  onAddPressed: () => _openTransactionForm(),
-                  onResetFilter: () =>
-                      setState(() => _filter = _TransactionFilter.all),
-                );
-              }
+                    if (filteredTransactions.isEmpty) {
+                      return _EmptyTransactionsCard(
+                        hasAnyTransaction: provider.transactions.isNotEmpty,
+                        filter: _filter,
+                        onAddPressed: () => _openTransactionForm(),
+                        onResetFilter: () =>
+                            setState(() => _filter = _TransactionFilter.all),
+                      );
+                    }
 
-              final tx = filteredTransactions[index - 1];
-              return TransactionTile(
-                transaction: tx,
-                onTap: () => _openTransactionForm(tx),
-                onDelete: () => _confirmDeleteTransaction(provider, tx),
-              );
-            },
-          ),
-        ),
+                    final tx = filteredTransactions[index - 1];
+                    return TransactionTile(
+                      transaction: tx,
+                      currencyCode: currencyCode,
+                      exchangeRate: exchangeRate,
+                      onTap: () => _openTransactionForm(tx),
+                      onDelete: () => _confirmDeleteTransaction(provider, tx),
+                    );
+                  },
+                ),
+              ),
       ),
     );
   }
@@ -227,12 +245,17 @@ class _HomePageState extends State<HomePage> {
     required int filteredCount,
     required int warningBudgets,
     required bool isDark,
+    required String currencyCode,
+    required double exchangeRate,
+    required String? currencyNotice,
   }) {
     final theme = Theme.of(context);
-    final titleColor =
-        isDark ? theme.colorScheme.onSurface : AppColors.textPrimary;
-    final subtitleColor =
-        isDark ? theme.colorScheme.onSurfaceVariant : AppColors.textSecondary;
+    final titleColor = isDark
+        ? theme.colorScheme.onSurface
+        : AppColors.textPrimary;
+    final subtitleColor = isDark
+        ? theme.colorScheme.onSurfaceVariant
+        : AppColors.textSecondary;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -256,12 +279,18 @@ class _HomePageState extends State<HomePage> {
             onRetry: provider.refreshFromRemote,
           ),
         ],
+        if (currencyNotice != null) ...[
+          const SizedBox(height: 8),
+          _CurrencyFallbackNotice(message: currencyNotice),
+        ],
         const SizedBox(height: 12),
         SummaryCard(
           balance: provider.balance,
           totalIncome: provider.totalIncome,
           totalExpense: provider.totalExpense,
           periodLabel: periodLabel,
+          currencyCode: currencyCode,
+          exchangeRate: exchangeRate,
         ),
         const SizedBox(height: 16),
         Row(
@@ -380,8 +409,9 @@ class _MonthSelectorCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final textColor =
-        isDark ? theme.colorScheme.onSurface : AppColors.textPrimary;
+    final textColor = isDark
+        ? theme.colorScheme.onSurface
+        : AppColors.textPrimary;
 
     return Card(
       margin: EdgeInsets.zero,
@@ -451,8 +481,9 @@ class _QuickActionButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final textColor =
-        isDark ? theme.colorScheme.onSurface : AppColors.textPrimary;
+    final textColor = isDark
+        ? theme.colorScheme.onSurface
+        : AppColors.textPrimary;
 
     return Card(
       margin: EdgeInsets.zero,
@@ -521,10 +552,7 @@ class _QuickActionButton extends StatelessWidget {
 }
 
 class _BudgetAlertStrip extends StatelessWidget {
-  const _BudgetAlertStrip({
-    required this.warningCount,
-    required this.onTap,
-  });
+  const _BudgetAlertStrip({required this.warningCount, required this.onTap});
 
   final int warningCount;
   final VoidCallback onTap;
@@ -575,10 +603,7 @@ class _BudgetAlertStrip extends StatelessWidget {
 }
 
 class _SyncStatusBanner extends StatelessWidget {
-  const _SyncStatusBanner({
-    required this.message,
-    required this.onRetry,
-  });
+  const _SyncStatusBanner({required this.message, required this.onRetry});
 
   final String message;
   final VoidCallback onRetry;
@@ -626,6 +651,33 @@ class _SyncStatusBanner extends StatelessWidget {
   }
 }
 
+class _CurrencyFallbackNotice extends StatelessWidget {
+  const _CurrencyFallbackNotice({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: AppColors.warning.withValues(alpha: isDark ? 0.18 : 0.10),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        message,
+        style: TextStyle(
+          fontSize: 12,
+          color: AppColors.warning,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
+  }
+}
+
 class _FilterPill extends StatelessWidget {
   const _FilterPill({
     required this.label,
@@ -654,17 +706,15 @@ class _FilterPill extends StatelessWidget {
         color: selected
             ? activeColor
             : (isDark
-                ? Theme.of(context).colorScheme.onSurfaceVariant
-                : AppColors.textSecondary),
+                  ? Theme.of(context).colorScheme.onSurfaceVariant
+                  : AppColors.textSecondary),
       ),
       side: BorderSide(
         color: selected
             ? activeColor
             : (isDark ? Colors.white24 : Colors.grey.shade300),
       ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     );
   }
 }
@@ -686,10 +736,12 @@ class _EmptyTransactionsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final titleColor =
-        isDark ? theme.colorScheme.onSurface : AppColors.textPrimary;
-    final subtitleColor =
-        isDark ? theme.colorScheme.onSurfaceVariant : AppColors.textSecondary;
+    final titleColor = isDark
+        ? theme.colorScheme.onSurface
+        : AppColors.textPrimary;
+    final subtitleColor = isDark
+        ? theme.colorScheme.onSurfaceVariant
+        : AppColors.textSecondary;
 
     final isFilteredEmpty =
         hasAnyTransaction && filter != _TransactionFilter.all;
@@ -705,7 +757,9 @@ class _EmptyTransactionsCard extends StatelessWidget {
               width: 56,
               height: 56,
               decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: isDark ? 0.22 : 0.10),
+                color: AppColors.primary.withValues(
+                  alpha: isDark ? 0.22 : 0.10,
+                ),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
@@ -732,10 +786,7 @@ class _EmptyTransactionsCard extends StatelessWidget {
                   ? 'Coba tampilkan semua transaksi atau catat transaksi baru.'
                   : 'Mulai catat pemasukan dan pengeluaranmu agar keuangan tetap terkendali.',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12,
-                color: subtitleColor,
-              ),
+              style: TextStyle(fontSize: 12, color: subtitleColor),
             ),
             const SizedBox(height: 16),
             if (isFilteredEmpty)
@@ -764,10 +815,7 @@ class _EmptyTransactionsCard extends StatelessWidget {
 }
 
 class _HomeDrawer extends StatelessWidget {
-  const _HomeDrawer({
-    required this.periodLabel,
-    required this.onOpenBudget,
-  });
+  const _HomeDrawer({required this.periodLabel, required this.onOpenBudget});
 
   final String periodLabel;
   final VoidCallback onOpenBudget;
@@ -827,10 +875,7 @@ class _HomeDrawer extends StatelessWidget {
                   const SizedBox(height: 2),
                   const Text(
                     'Keuangan Mahasiswa',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: Colors.white70,
-                    ),
+                    style: TextStyle(fontSize: 13, color: Colors.white70),
                   ),
                   const SizedBox(height: 10),
                   Container(
@@ -915,8 +960,9 @@ class _HomeDrawer extends StatelessWidget {
                       'Mendukung cache offline SQLite',
                       style: TextStyle(
                         fontSize: 12,
-                        color:
-                            isDark ? Colors.white54 : AppColors.textSecondary,
+                        color: isDark
+                            ? Colors.white54
+                            : AppColors.textSecondary,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -954,8 +1000,8 @@ class _DrawerTile extends StatelessWidget {
         color: selected
             ? AppColors.primary
             : (isDark
-                ? Theme.of(context).colorScheme.onSurfaceVariant
-                : AppColors.textSecondary),
+                  ? Theme.of(context).colorScheme.onSurfaceVariant
+                  : AppColors.textSecondary),
       ),
       title: Text(
         title,
@@ -965,16 +1011,15 @@ class _DrawerTile extends StatelessWidget {
           color: selected
               ? AppColors.primary
               : (isDark
-                  ? Theme.of(context).colorScheme.onSurface
-                  : AppColors.textPrimary),
+                    ? Theme.of(context).colorScheme.onSurface
+                    : AppColors.textPrimary),
         ),
       ),
       selected: selected,
-      selectedTileColor:
-          AppColors.primary.withValues(alpha: isDark ? 0.20 : 0.10),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+      selectedTileColor: AppColors.primary.withValues(
+        alpha: isDark ? 0.20 : 0.10,
       ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       onTap: onTap,
     );
   }

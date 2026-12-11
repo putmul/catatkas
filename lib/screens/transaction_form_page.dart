@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../config/app_theme.dart';
 import '../models/transaction_model.dart';
 import '../providers/finance_provider.dart';
+import '../providers/theme_provider.dart';
+import '../utils/currency_formatter.dart';
 
 class TransactionFormPage extends StatefulWidget {
   const TransactionFormPage({super.key});
@@ -22,6 +23,9 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
   TransactionModel? _editing;
   bool _initialized = false;
   bool _isSaving = false;
+  bool _amountTouched = false;
+  bool _pendingAmountRefresh = false;
+  String _amountDisplayCurrency = 'IDR';
   String _type = TransactionModel.typeExpense;
   String? _category;
   DateTime _date = DateTime.now();
@@ -33,11 +37,15 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
       return;
     }
     _initialized = true;
+    final preferences = context.read<ThemeProvider?>();
+    _amountDisplayCurrency = preferences?.displayCurrencyCode ?? 'IDR';
+    final exchangeRate = preferences?.displayExchangeRate ?? 1;
     final arguments = ModalRoute.of(context)?.settings.arguments;
     if (arguments is TransactionModel) {
       _editing = arguments;
       _titleController.text = arguments.title;
-      _amountController.text = arguments.amount.toStringAsFixed(0);
+      _amountController.text = (arguments.amount * exchangeRate)
+          .toStringAsFixed(_decimalDigits(_amountDisplayCurrency));
       _noteController.text = arguments.note ?? '';
       _type = arguments.type;
       _category = arguments.category;
@@ -78,6 +86,8 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
       return;
     }
     final provider = context.read<FinanceProvider>();
+    final preferences = context.read<ThemeProvider?>();
+    final exchangeRate = preferences?.displayExchangeRate ?? 1;
     final note = _noteController.text.trim();
     setState(() => _isSaving = true);
 
@@ -87,9 +97,9 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
         TransactionModel(
           id: _editing!.id,
           title: _titleController.text.trim(),
-          amount: double.parse(_amountController.text),
+          amount: _parseAmount(_amountController.text) / exchangeRate,
           type: _type,
-          category: _category!,
+          category: _type == TransactionModel.typeIncome ? '' : _category!,
           date: _date,
           note: note.isEmpty ? null : note,
         ),
@@ -97,9 +107,9 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     } else {
       message = await provider.addTransaction(
         title: _titleController.text.trim(),
-        amount: double.parse(_amountController.text),
+        amount: _parseAmount(_amountController.text) / exchangeRate,
         type: _type,
-        category: _category!,
+        category: _type == TransactionModel.typeIncome ? '' : _category!,
         date: _date,
         note: note.isEmpty ? null : note,
       );
@@ -124,6 +134,24 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
 
   @override
   Widget build(BuildContext context) {
+    final preferences = context.watch<ThemeProvider?>();
+    final currencyCode = preferences?.displayCurrencyCode ?? 'IDR';
+    if (_editing != null &&
+        !_amountTouched &&
+        _amountDisplayCurrency != currencyCode &&
+        !_pendingAmountRefresh) {
+      _pendingAmountRefresh = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _pendingAmountRefresh = false;
+        if (!mounted || _amountTouched) return;
+        final rate = preferences?.displayExchangeRate ?? 1;
+        _amountController.text = (_editing!.amount * rate).toStringAsFixed(
+          _decimalDigits(currencyCode),
+        );
+        _amountDisplayCurrency = currencyCode;
+        setState(() {});
+      });
+    }
     return Scaffold(
       appBar: AppBar(
         title: Text(_isEditing ? 'Ubah Transaksi' : 'Tambah Transaksi'),
@@ -156,18 +184,23 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                 TextFormField(
                   key: const ValueKey('transaction-amount'),
                   controller: _amountController,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                  ],
+                  onChanged: (_) => _amountTouched = true,
+                  decoration: InputDecoration(
                     labelText: 'Nominal',
-                    prefixText: 'Rp ',
+                    prefixText: CurrencyFormatter.currencySymbol(currencyCode),
                     border: OutlineInputBorder(),
                   ),
                   validator: (value) {
                     if (value == null || value.isEmpty) {
                       return 'Nominal wajib diisi';
                     }
-                    final amount = double.tryParse(value);
+                    final amount = _parseAmountOrNull(value);
                     if (amount == null || amount <= 0) {
                       return 'Nominal harus lebih dari 0';
                     }
@@ -190,41 +223,49 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                   ],
                   selected: {_type},
                   onSelectionChanged: (selection) {
-                    setState(() => _type = selection.first);
+                    setState(() {
+                      _type = selection.first;
+                      if (_type == TransactionModel.typeExpense &&
+                          (_category == null || _category!.isEmpty)) {
+                        _category = TransactionModel.categories.first;
+                      }
+                    });
                   },
                 ),
                 const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  key: const ValueKey('transaction-category'),
-                  initialValue: _category,
-                  decoration: const InputDecoration(
-                    labelText: 'Kategori',
-                    border: OutlineInputBorder(),
+                if (_type == TransactionModel.typeExpense) ...[
+                  DropdownButtonFormField<String>(
+                    key: const ValueKey('transaction-category'),
+                    initialValue: _category,
+                    decoration: const InputDecoration(
+                      labelText: 'Kategori',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: TransactionModel.categories
+                        .map(
+                          (category) => DropdownMenuItem(
+                            value: category,
+                            child: Text(category),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) => setState(() => _category = value),
+                    validator: (value) {
+                      if (value == null) {
+                        return 'Kategori wajib dipilih';
+                      }
+                      return null;
+                    },
                   ),
-                  items: TransactionModel.categories
-                      .map(
-                        (category) => DropdownMenuItem(
-                          value: category,
-                          child: Text(category),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) => setState(() => _category = value),
-                  validator: (value) {
-                    if (value == null) {
-                      return 'Kategori wajib dipilih';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
+                  const SizedBox(height: 16),
+                ],
                 OutlinedButton.icon(
                   onPressed: _pickDate,
                   icon: const Icon(Icons.calendar_today_outlined),
                   label: Text(_dateLabel),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
-                    foregroundColor: AppColors.textPrimary,
+                    foregroundColor: Theme.of(context).colorScheme.primary,
                     alignment: Alignment.centerLeft,
                   ),
                 ),
@@ -255,4 +296,14 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
       ),
     );
   }
+
+  double _parseAmount(String value) => _parseAmountOrNull(value)!;
+
+  double? _parseAmountOrNull(String? value) {
+    if (value == null) return null;
+    return double.tryParse(value.trim().replaceAll(',', '.'));
+  }
+
+  int _decimalDigits(String currencyCode) =>
+      {'IDR', 'JPY', 'KRW'}.contains(currencyCode) ? 0 : 2;
 }

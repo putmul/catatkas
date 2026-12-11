@@ -11,6 +11,7 @@ class SummaryCard extends StatelessWidget {
     required this.totalExpense,
     this.periodLabel,
     this.currencyCode = 'IDR',
+    this.exchangeRate = 1,
     this.onTap,
   });
 
@@ -19,6 +20,7 @@ class SummaryCard extends StatelessWidget {
   final double totalExpense;
   final String? periodLabel;
   final String currencyCode;
+  final double exchangeRate;
   final VoidCallback? onTap;
 
   @override
@@ -103,7 +105,8 @@ class SummaryCard extends StatelessWidget {
                           if (periodLabel != null &&
                               periodLabel!.trim().isNotEmpty) ...[
                             const SizedBox(width: 8),
-                            Flexible(
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 150),
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 10,
@@ -115,6 +118,7 @@ class SummaryCard extends StatelessWidget {
                                 ),
                                 child: Text(
                                   periodLabel!.trim(),
+                                  textAlign: TextAlign.right,
                                   style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w500,
@@ -131,7 +135,7 @@ class SummaryCard extends StatelessWidget {
                       const SizedBox(height: 6),
                       Text(
                         CurrencyFormatter.formatCurrency(
-                          balance,
+                          balance * exchangeRate,
                           currencyCode: currencyCode,
                         ),
                         style: const TextStyle(
@@ -150,7 +154,7 @@ class SummaryCard extends StatelessWidget {
                             child: _MetricTile(
                               label: 'Pemasukan',
                               amountText: CurrencyFormatter.formatCurrency(
-                                totalIncome,
+                                totalIncome * exchangeRate,
                                 currencyCode: currencyCode,
                               ),
                               icon: Icons.arrow_downward_rounded,
@@ -163,7 +167,7 @@ class SummaryCard extends StatelessWidget {
                             child: _MetricTile(
                               label: 'Pengeluaran',
                               amountText: CurrencyFormatter.formatCurrency(
-                                totalExpense,
+                                totalExpense * exchangeRate,
                                 currencyCode: currencyCode,
                               ),
                               icon: Icons.arrow_upward_rounded,
@@ -220,11 +224,7 @@ class _MetricTile extends StatelessWidget {
               color: Colors.white.withValues(alpha: 0.92),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Icon(
-              icon,
-              size: isCompact ? 16 : 18,
-              color: badgeColor,
-            ),
+            child: Icon(icon, size: isCompact ? 16 : 18, color: badgeColor),
           ),
           SizedBox(width: isCompact ? 8 : 10),
           Expanded(

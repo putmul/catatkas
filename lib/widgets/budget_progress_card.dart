@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../config/app_theme.dart';
+import '../utils/currency_formatter.dart';
 
 class BudgetProgressCard extends StatelessWidget {
   const BudgetProgressCard({
@@ -9,6 +9,8 @@ class BudgetProgressCard extends StatelessWidget {
     required this.category,
     required this.spent,
     required this.limitAmount,
+    this.currencyCode = 'IDR',
+    this.exchangeRate = 1,
     this.onTap,
     this.onDelete,
   });
@@ -16,6 +18,8 @@ class BudgetProgressCard extends StatelessWidget {
   final String category;
   final double spent;
   final double limitAmount;
+  final String currencyCode;
+  final double exchangeRate;
   final VoidCallback? onTap;
   final VoidCallback? onDelete;
 
@@ -33,11 +37,6 @@ class BudgetProgressCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final currency = NumberFormat.currency(
-      locale: 'id_ID',
-      symbol: 'Rp ',
-      decimalDigits: 0,
-    );
     final hasBudget = limitAmount > 0;
 
     return Card(
@@ -78,7 +77,7 @@ class BudgetProgressCard extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 hasBudget
-                    ? '${currency.format(spent)} / ${currency.format(limitAmount)}'
+                    ? '${CurrencyFormatter.formatCurrency(spent * exchangeRate, currencyCode: currencyCode)} / ${CurrencyFormatter.formatCurrency(limitAmount * exchangeRate, currencyCode: currencyCode)}'
                     : 'Belum diatur',
                 style: const TextStyle(
                   fontSize: 12,
