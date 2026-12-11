@@ -1,93 +1,131 @@
-# Catatkas
+# Catatkas: Keuangan Mahasiswa
 
-Aplikasi pencatat keuangan bulanan mahasiswa. Proyek ini dibuat dengan Flutter dan dirancang dengan arsitektur modular agar anggota tim dapat mengembangkan fitur secara paralel.
+Aplikasi mobile pencatat keuangan bulanan mahasiswa berbasis **Flutter & Dart (Null Safety)** untuk mata kuliah **Pengembangan Aplikasi Mobile (TIN6145)**.  
+Catatkas membantu mahasiswa mencatat pemasukan dan pengeluaran, mengatur batas anggaran per kategori secara *offline-first* (SQLite + Cloud Firestore), serta mengecek dan mengonversi kurs mata uang secara *real-time* melalui REST API.
 
-## Fitur yang direncanakan
+Dokumen spesifikasi lengkap (design system, skema database, kontrak model, dan kontrak navigasi) tersedia di [`prd_catatkas_modular_development.md`](prd_catatkas_modular_development.md).
 
-- Autentikasi dan profil pengguna dengan Firebase Authentication dan Cloud Firestore.
-- Pencatatan pemasukan/pengeluaran serta anggaran per kategori.
-- Cache lokal SQLite untuk mendukung penggunaan offline.
-- Konversi kurs mata uang melalui REST API.
-- Pengaturan tema dan mata uang dengan `SharedPreferences`.
+---
 
-Spesifikasi lengkap, kontrak data, desain, pembagian tugas, dan workflow ada di [`prd_catatkas_modular_development.md`](prd_catatkas_modular_development.md).
+## Fitur Utama
 
-## Persiapan
+- **Autentikasi & Profil Pengguna:** Registrasi, login, tampilan profil, dan logout aman (beserta pembersihan cache lokal) menggunakan Firebase Authentication dan Cloud Firestore.
+- **Dashboard Keuangan & Navigasi Drawer:** Ringkasan saldo utama, total pemasukan, total pengeluaran, filter periode bulanan, filter jenis transaksi, peringatan anggaran (`> 80%`), serta navigasi Drawer antarhalaman.
+- **Manajemen Transaksi & Anggaran (CRUD):** Tambah, ubah, dan hapus transaksi maupun batas anggaran bulanan per kategori (`Makan`, `Kos`, `Transportasi`, `Uang Saku`, `Kuliah`, `Hiburan`, `Lainnya`) dengan indikator progres warna adaptif.
+- **Arsitektur Offline-First (SQLite + Firestore):** Data dimuat instan dari cache SQLite lokal lalu disinkronkan di latar belakang dengan Cloud Firestore menggunakan ID `String` dan skema field yang identik.
+- **Konversi Kurs Mata Uang Real-Time:** Mengambil data kurs berbasis HTTPS melalui REST API dengan penanganan *loading*, *error* + tombol *retry*, daftar kurs populer, serta kalkulator konversi langsung dan silang antar mata uang.
+- **Preferensi Tema & Mata Uang:** Mode terang/gelap (*Light/Dark Mode*) dan kode mata uang default (ISO 4217, default `IDR`) tersimpan permanen melalui `SharedPreferences`.
 
-Pasang:
+---
 
-- Flutter SDK dan Dart SDK yang memenuhi batas di `pubspec.yaml`.
-- Android Studio/Android SDK atau perangkat Android untuk menjalankan aplikasi.
-- Git.
+## Anggota Kelompok & Pembagian Tugas
 
-Di Windows, Flutter mungkin meminta dukungan symlink saat membangun plugin. Aktifkan **Developer Mode** dari Windows Settings jika pesan tersebut muncul.
+Proyek ini dikembangkan dengan **Feature-Based / Modular Architecture** agar setiap anggota dapat bekerja secara paralel pada branch masing-masing dengan minim konflik.
 
-## Menjalankan proyek
+| Anggota | Fokus Modul | File & Tanggung Jawab Utama |
+| :--- | :--- | :--- |
+| **Putra** | Core, Autentikasi, Profil & Pengaturan | `lib/main.dart`, `lib/config/app_theme.dart`, `lib/config/app_routes.dart`, `lib/services/auth_service.dart`, `lib/services/prefs_service.dart`, `lib/providers/auth_provider.dart`, `lib/providers/theme_provider.dart`, `lib/screens/login_page.dart`, `lib/screens/register_page.dart`, `lib/screens/settings_page.dart` |
+| **Helga** | Engine Data (Firestore + SQLite) & Fitur Transaksi/Anggaran | `lib/models/` (`transaction_model.dart`, `budget_model.dart`, `currency_rate_model.dart`), `lib/services/local_db_service.dart`, `lib/services/firestore_service.dart`, `lib/providers/finance_provider.dart`, `lib/screens/transaction_form_page.dart`, `lib/screens/budget_page.dart`, `lib/widgets/budget_progress_card.dart` |
+| **Kevin** | Dashboard UI, Integrasi REST API Kurs & Dokumentasi | `lib/config/api_config.dart`, `lib/services/currency_service.dart`, `lib/utils/currency_formatter.dart`, `lib/screens/home_page.dart`, `lib/screens/currency_page.dart`, `lib/widgets/summary_card.dart`, `lib/widgets/transaction_tile.dart`, `README.md` & materi presentasi |
 
-Clone repository, lalu dari direktori proyek jalankan:
+---
 
+## Teknologi & Struktur Proyek
+
+### Tech Stack
+- **Framework:** Flutter (Material 3) & Dart (Null Safety)
+- **State Management:** `provider` (`ChangeNotifier`)
+- **Backend & Auth:** `firebase_core`, `firebase_auth`, `cloud_firestore`
+- **Local Storage:** `sqflite`, `path`, `shared_preferences`
+- **Networking & Formatting:** `http`, `intl`
+
+### Struktur Direktori
+```text
+lib/
+  config/       # Tema (app_theme.dart), kontrak route (app_routes.dart), endpoint API (api_config.dart)
+  models/       # Shared models (TransactionModel, BudgetModel, CurrencyRateModel)
+  providers/    # State management (FinanceProvider, AuthProvider, ThemeProvider)
+  screens/      # Halaman UI (Login, Register, Home, TransactionForm, Budget, Currency, Settings)
+  services/     # Layanan Firebase, SQLite, SharedPreferences, dan REST API Kurs
+  utils/        # Helper format mata uang & tanggal (currency_formatter.dart)
+  widgets/      # Komponen UI reusable (BudgetProgressCard, SummaryCard, TransactionTile)
+test/           # Unit test & widget test per modul (models, services, providers, utils, widgets, screens)
+```
+
+### Kontrak Data & Navigasi Penting
+- **Transaksi:** Cloud Firestore `users/{uid}/transactions/{id}` dan tabel SQLite `transactions`.
+- **Anggaran:** Cloud Firestore `users/{uid}/budgets/{id}` dan tabel SQLite `budgets` (format ID: `"{category}_{month}_{year}"`).
+- **Penyelarasan Tipe:** ID bertipe `String` yang identik di SQLite & Firestore, nama field 100% sama, tanggal disimpan sebagai string ISO-8601, dan nominal uang sebagai `double`/`REAL`.
+- **Named Routes:** Seluruh perpindahan halaman wajib menggunakan konstanta di `lib/config/app_routes.dart` (`/login`, `/register`, `/home`, `/transaction-form`, `/budget`, `/currency`, `/settings`).
+
+---
+
+## Langkah Menjalankan Proyek
+
+### 1. Prasyarat
+Pastikan perangkat sudah memasang:
+- **Flutter SDK** dan **Dart SDK** sesuai constraint pada `pubspec.yaml`.
+- **Android Studio / Android SDK** beserta emulator Android atau perangkat fisik Android (USB Debugging aktif).
+- **Git**.
+
+> **Catatan Windows:** Flutter memerlukan dukungan *symlink* saat membangun plugin. Jika muncul peringatan terkait symlink, aktifkan **Developer Mode** melalui *Windows Settings* (`start ms-settings:developers`).
+
+### 2. Clone & Jalankan Aplikasi
 ```bash
+git clone https://github.com/putmul/catatkas.git
+cd catatkas
 flutter doctor
 flutter pub get
 flutter devices
 flutter run
 ```
+Pilih emulator atau perangkat Android yang terdeteksi. File `pubspec.lock` disertakan di repository agar versi dependensi tetap konsisten di seluruh perangkat tim.
 
-Pilih emulator atau perangkat Android yang terdeteksi. `pubspec.lock` disertakan agar versi dependensi tetap konsisten.
+### 3. Analisis Kode & Pengujian
+Untuk memastikan tidak ada error lint dan seluruh unit/widget test berjalan normal:
+```bash
+flutter analyze
+flutter test
+```
 
-## Firebase
+---
 
-Konfigurasi Android proyek ini menggunakan Firebase project `catat-kas-e1427`:
+## Konfigurasi Firebase
 
+Proyek ini terhubung ke Firebase project **`catat-kas-e1427`** melalui file berikut:
 - `android/app/google-services.json`
 - `lib/firebase_options.dart`
 - `firebase.json`
 
-Firebase diinisialisasi di `lib/main.dart` sebelum aplikasi dijalankan. Dependensi `firebase_core`, `firebase_auth`, dan `cloud_firestore` sudah ditambahkan. Auth/Firestore sudah ditambahkan di Firebase Console
+Firebase diinisialisasi di `lib/main.dart` sebelum aplikasi dijalankan, dengan layanan **Firebase Authentication** dan **Cloud Firestore** yang telah diaktifkan di Firebase Console.
 
-Saat ini target konfigurasi Firebase yang dipastikan adalah Android dan iOS. Konfigurasi platform lain di `firebase_options.dart` belum lengkap dan tidak berarti aplikasi siap dijalankan di platform tersebut. Jika package name Android diubah, daftarkan package baru di Firebase dan buat ulang konfigurasi dengan FlutterFire CLI.
+> **Catatan Platform:** Target utama proyek ini adalah **Android** (beserta konfigurasi dasar iOS). Konfigurasi platform desktop/web pada `firebase_options.dart` belum lengkap. Jika `applicationId` / package name Android diubah, daftarkan ulang aplikasi di Firebase Console dan jalankan ulang FlutterFire CLI.
 
-## Struktur kode
+---
 
-```text
-lib/
-  config/       # Tema dan kontrak nama route
-  models/       # Model data bersama
-  providers/    # State management (Provider/ChangeNotifier)
-  screens/      # Halaman aplikasi
-  services/     # Firebase, SQLite, preferensi, dan API
-  widgets/      # Komponen UI reusable
-```
+## Daftar Sumber Luar & Referensi
 
-Folder fitur mengikuti pembagian di PRD. Gunakan `lib/config/app_theme.dart` untuk konstanta tema dan `lib/config/app_routes.dart` untuk nama named route; jangan membuat nama route sendiri tanpa menyelaraskan dengan tim.
+Proyek ini memanfaatkan layanan API eksternal, pustaka sumber terbuka (*open-source*), dan dokumentasi resmi berikut:
 
-### Kontrak data penting
+### 1. REST API Eksternal
+- **Open ExchangeRate-API v6** — `https://open.er-api.com/v6/latest/{base}`  
+  Layanan REST API HTTPS gratis tanpa API key yang digunakan oleh `CurrencyService` untuk mengambil data kurs mata uang terbaru (default base `IDR`).  
+  Dokumentasi: https://www.exchangerate-api.com/docs/free
 
-- Transaksi disimpan pada `users/{uid}/transactions/{id}` dan tabel SQLite `transactions`.
-- Anggaran disimpan pada `users/{uid}/budgets/{id}` dan tabel SQLite `budgets`.
-- Gunakan ID bertipe `String` yang sama di Firestore dan SQLite.
-- Field Firestore dan kolom SQLite harus memiliki nama yang sama.
-- Tanggal disimpan sebagai string ISO-8601; nominal uang sebagai `double`/`REAL`.
-- Baca ringkasan kontrak dan alur sinkronisasi di Bagian 3–5 PRD sebelum mengimplementasikan model atau navigasi.
+### 2. Backend-as-a-Service (BaaS)
+- **Firebase (Google)** — Firebase Authentication & Cloud Firestore melalui plugin resmi FlutterFire (`firebase_core`, `firebase_auth`, `cloud_firestore`).  
+  Dokumentasi: https://firebase.flutter.dev/
 
-## Pembagian kerja
+### 3. Pustaka / Package (`pub.dev`)
+- [`provider`](https://pub.dev/packages/provider) — State management berbasis `ChangeNotifier`.
+- [`sqflite`](https://pub.dev/packages/sqflite) & [`path`](https://pub.dev/packages/path) — Basis data lokal SQLite untuk cache *offline-first*.
+- [`sqflite_common_ffi`](https://pub.dev/packages/sqflite_common_ffi) — Dukungan pengujian unit SQLite pada lingkungan desktop/CI (`dev_dependencies`).
+- [`shared_preferences`](https://pub.dev/packages/shared_preferences) — Penyimpanan preferensi tema dan mata uang default secara lokal.
+- [`http`](https://pub.dev/packages/http) — Klien HTTP untuk konsumsi REST API kurs mata uang.
+- [`intl`](https://pub.dev/packages/intl) — Pemformatan nominal mata uang dan tanggal.
+- [`flutter_lints`](https://pub.dev/packages/flutter_lints) — Aturan analisis statis standar Flutter.
 
-- **Putra:** core aplikasi, tema dan route, autentikasi, profil, pengaturan, dan preferensi.
-- **Helga:** model transaksi/anggaran, Firestore + SQLite, sinkronisasi, dan halaman transaksi/anggaran.
-- **Kevin:** dashboard, Drawer, integrasi API kurs, widget reusable, dan dokumentasi/presentasi.
-
-Daftar file dan deliverable lengkap tersedia di Bagian 6 PRD. Sebelum mengubah kontrak bersama (model, field database, route), koordinasikan dengan anggota lain.
-
-## Workflow Git tim
-
-1. Kerjakan setup bersama pada `main` sesuai kesepakatan tim.
-2. Untuk pengembangan paralel, gunakan branch:
-   - `feat/auth-settings`
-   - `feat/database-crud`
-   - `feat/dashboard-api`
-3. Commit perubahan kecil dengan pesan yang jelas, lalu push branch dan gabungkan ke `main` setelah ditinjau.
-4. Jangan commit file lokal seperti `android/local.properties`, file build, atau secret.
-
-## Status saat ini
-
-Kerangka Flutter, dependensi Firebase, konfigurasi Firebase Android, tema dasar, dan konstanta route sudah tersedia. Halaman fitur dan implementasi autentikasi/database/API masih dikembangkan. Route halaman harus didaftarkan di `MaterialApp` ketika halaman terkait tersedia; konfigurasi route awal saat ini belum lengkap untuk alur aplikasi.
+### 4. Referensi Dokumentasi & Desain
+- **Flutter Documentation:** https://docs.flutter.dev/
+- **Material Design 3 Guidelines:** https://m3.material.io/
+- **Dart Language Documentation:** https://dart.dev/guides

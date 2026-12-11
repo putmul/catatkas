@@ -2,6 +2,16 @@ class TransactionModel {
   static const typeIncome = 'income';
   static const typeExpense = 'expense';
 
+  static const categories = [
+    'Makan',
+    'Kos',
+    'Transportasi',
+    'Uang Saku',
+    'Kuliah',
+    'Hiburan',
+    'Lainnya',
+  ];
+
   final String id;
   final String title;
   final double amount;
