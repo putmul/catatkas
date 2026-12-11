@@ -36,8 +36,9 @@ void main() {
     expect(colorOf(tester), AppColors.secondary);
   });
 
-  testWidgets('progress di atas 80 persen memakai warna warning',
-      (tester) async {
+  testWidgets('progress di atas 80 persen memakai warna warning', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       wrap(
         const BudgetProgressCard(
@@ -51,8 +52,9 @@ void main() {
     expect(colorOf(tester), AppColors.warning);
   });
 
-  testWidgets('over budget memakai warna expense dan progress penuh',
-      (tester) async {
+  testWidgets('over budget memakai warna expense dan progress penuh', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       wrap(
         const BudgetProgressCard(
@@ -70,15 +72,32 @@ void main() {
   testWidgets('tanpa limit menampilkan belum diatur', (tester) async {
     await tester.pumpWidget(
       wrap(
-        const BudgetProgressCard(
-          category: 'Hiburan',
-          spent: 0,
-          limitAmount: 0,
-        ),
+        const BudgetProgressCard(category: 'Hiburan', spent: 0, limitAmount: 0),
       ),
     );
 
     expect(find.text('Belum diatur'), findsOneWidget);
     expect(indicatorOf(tester).value, 0);
+  });
+
+  testWidgets('teks anggaran tetap terbaca pada dark mode', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: const Scaffold(
+          body: BudgetProgressCard(
+            category: 'Makan',
+            spent: 50000,
+            limitAmount: 100000,
+          ),
+        ),
+      ),
+    );
+
+    final theme = AppTheme.dark;
+    final title = tester.widget<Text>(find.text('Makan'));
+    final amount = tester.widget<Text>(find.text('Rp 50.000 / Rp 100.000'));
+    expect(title.style?.color, theme.colorScheme.onSurface);
+    expect(amount.style?.color, theme.colorScheme.onSurfaceVariant);
   });
 }

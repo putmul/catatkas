@@ -37,6 +37,7 @@ class BudgetProgressCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final hasBudget = limitAmount > 0;
 
     return Card(
@@ -54,10 +55,10 @@ class BudgetProgressCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       category,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                        color: colorScheme.onSurface,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -79,9 +80,9 @@ class BudgetProgressCard extends StatelessWidget {
                 hasBudget
                     ? '${CurrencyFormatter.formatCurrency(spent * exchangeRate, currencyCode: currencyCode)} / ${CurrencyFormatter.formatCurrency(limitAmount * exchangeRate, currencyCode: currencyCode)}'
                     : 'Belum diatur',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: AppColors.textSecondary,
+                  color: colorScheme.onSurfaceVariant,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
