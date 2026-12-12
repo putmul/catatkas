@@ -18,15 +18,15 @@ Dokumen spesifikasi lengkap (design system, skema database, kontrak model, dan k
 
 ---
 
-## Anggota Kelompok & Pembagian Tugas
+## Pemetaan Modul, File, dan Layar
 
 Proyek ini dikembangkan dengan **Feature-Based / Modular Architecture** agar setiap anggota dapat bekerja secara paralel pada branch masing-masing dengan minim konflik.
 
-| Anggota | Fokus Modul | File & Tanggung Jawab Utama |
-| :--- | :--- | :--- |
-| **Putra** | Core, Autentikasi, Profil & Pengaturan | `lib/main.dart`, `lib/config/app_theme.dart`, `lib/config/app_routes.dart`, `lib/services/auth_service.dart`, `lib/services/prefs_service.dart`, `lib/providers/auth_provider.dart`, `lib/providers/theme_provider.dart`, `lib/screens/login_page.dart`, `lib/screens/register_page.dart`, `lib/screens/settings_page.dart` |
-| **Helga** | Engine Data (Firestore + SQLite) & Fitur Transaksi/Anggaran | `lib/models/` (`transaction_model.dart`, `budget_model.dart`, `currency_rate_model.dart`), `lib/services/local_db_service.dart`, `lib/services/firestore_service.dart`, `lib/providers/finance_provider.dart`, `lib/screens/transaction_form_page.dart`, `lib/screens/budget_page.dart`, `lib/widgets/budget_progress_card.dart` |
-| **Kevin** | Dashboard UI, Integrasi REST API Kurs & Dokumentasi | `lib/config/api_config.dart`, `lib/services/currency_service.dart`, `lib/utils/currency_formatter.dart`, `lib/screens/home_page.dart`, `lib/screens/currency_page.dart`, `lib/widgets/summary_card.dart`, `lib/widgets/transaction_tile.dart`, `README.md` & materi presentasi |
+| Anggota / Modul | Layar dan fitur | Route | File utama |
+| :--- | :--- | :--- | :--- |
+| **Putra — Core, autentikasi, profil, dan pengaturan** | Splash, Login, Daftar, profil, preferensi tema/mata uang, dan Logout | `/splash`, `/login`, `/register`, `/settings` | `lib/main.dart`, `lib/config/app_theme.dart`, `lib/config/app_routes.dart`, `lib/services/auth_service.dart`, `lib/services/prefs_service.dart`, `lib/providers/auth_provider.dart`, `lib/providers/theme_provider.dart`, `lib/screens/splash_page.dart`, `lib/screens/login_page.dart`, `lib/screens/register_page.dart`, `lib/screens/settings_page.dart` |
+| **Helga — Data, transaksi, dan anggaran** | Tambah/Ubah Transaksi, daftar anggaran bulanan per kategori | `/transaction-form`, `/budget` | `lib/models/transaction_model.dart`, `lib/models/budget_model.dart`, `lib/services/local_db_service.dart`, `lib/services/firestore_service.dart`, `lib/providers/finance_provider.dart`, `lib/screens/transaction_form_page.dart`, `lib/screens/budget_page.dart`, `lib/widgets/budget_progress_card.dart` |
+| **Kevin — Dashboard dan kurs mata uang** | Dashboard, ringkasan/filter transaksi, kalkulator konversi dan daftar kurs | `/home`, `/currency` | `lib/config/api_config.dart`, `lib/models/currency_rate_model.dart`, `lib/services/currency_service.dart`, `lib/utils/currency_formatter.dart`, `lib/screens/home_page.dart`, `lib/screens/currency_page.dart`, `lib/widgets/summary_card.dart`, `lib/widgets/transaction_tile.dart` |
 
 ---
 
@@ -70,10 +70,11 @@ Pastikan perangkat sudah memasang:
 
 > **Catatan Windows:** Flutter memerlukan dukungan *symlink* saat membangun plugin. Jika muncul peringatan terkait symlink, aktifkan **Developer Mode** melalui *Windows Settings* (`start ms-settings:developers`).
 
-### 2. Clone & Jalankan Aplikasi
+### 2. Jalankan Aplikasi
+
+Jalankan perintah berikut dari direktori proyek (direktori yang berisi `pubspec.yaml`):
+
 ```bash
-git clone https://github.com/putmul/catatkas.git
-cd catatkas
 flutter doctor
 flutter pub get
 flutter devices
@@ -81,12 +82,26 @@ flutter run
 ```
 Pilih emulator atau perangkat Android yang terdeteksi. File `pubspec.lock` disertakan di repository agar versi dependensi tetap konsisten di seluruh perangkat tim.
 
-### 3. Analisis Kode & Pengujian
+### 3. Akun Uji
+
+Gunakan akun berikut untuk mencoba alur login:
+
+| Email | Kata sandi |
+| :--- | :--- |
+| `test02@gmail.com` | `12345678` |
+
+Akun ini hanya untuk demonstrasi/pengujian aplikasi. Jangan gunakan kata sandi tersebut untuk akun pribadi atau layanan lain. Login dan data cloud memerlukan konfigurasi Firebase proyek yang aktif.
+
+### 4. Analisis Kode & Pengujian
 Untuk memastikan tidak ada error lint dan seluruh unit/widget test berjalan normal:
 ```bash
 flutter analyze
 flutter test
 ```
+
+### 5. Screenshot Pengujian
+
+Folder [`screenshots/`](screenshots/) berisi tangkapan layar dari pengujian black-box pada alur utama, termasuk autentikasi, transaksi, anggaran, konversi kurs, pengaturan, dan logout. Nama berkas diawali ID skenario `BB-XX`.
 
 ---
 
